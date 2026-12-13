@@ -310,6 +310,26 @@ describe("mocked integration using React routes, Local AI, and the Firebase SDK"
     expect(firebase.generate).not.toHaveBeenCalled();
   });
 
+  it("shows the pairing credential only in Real Mode and clears it on return to Mock Mode", async () => {
+    mount(undefined, "/upload");
+    fireEvent.click(button(/Local AI.*XLM-RoBERTa/i));
+
+    const pairingInput = screen.getByLabelText(/Local AI Companion pairing token/i) as HTMLInputElement;
+    expect(pairingInput.type).toBe("password");
+    fireEvent.change(pairingInput, { target: { value: "synthetic-pairing-token" } });
+    expect(pairingInput.value).toBe("synthetic-pairing-token");
+
+    fireEvent.click(button(/Mock Mode/i));
+    expect(screen.queryByLabelText(/Local AI Companion pairing token/i)).toBeNull();
+    fireEvent.click(button(/CV.*masked graduation/));
+    await review();
+    approve();
+    fireEvent.click(submit());
+    await screen.findByRole("button", { name: "Export pseudonymized JSON" }, { timeout: 4000 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(firebase.generate).not.toHaveBeenCalled();
+  }, 10000);
+
   it("refuses to probe or upload a PDF to a non-loopback Local AI URL", async () => {
     vi.resetModules();
     vi.stubEnv("VITE_LOCAL_API_BASE_URL", "https://example.invalid");

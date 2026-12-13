@@ -23,6 +23,15 @@ import type { PseudonymCategory } from "../types/contracts";
 const LOCAL_API_BASE = import.meta.env.VITE_LOCAL_API_BASE_URL
   ?? import.meta.env.VITE_API_BASE_URL
   ?? "http://127.0.0.1:8000";
+const PAIRING_HEADER = "X-TrustExtract-Local-Token";
+
+// Keep this credential in module memory only. Never persist it or include it
+// in a URL, error, or diagnostic.
+let pairingToken: string | null = null;
+
+export function setLocalApiPairingToken(token: string | null): void {
+  pairingToken = token?.trim() || null;
+}
 
 function localApiUrl(path: string): string {
   const base = new URL(LOCAL_API_BASE);
@@ -129,6 +138,7 @@ export const localApiProcessor: LocalDocumentProcessor = async (
       method: "POST",
       redirect: "error",
       body: formData,
+      headers: pairingToken ? { [PAIRING_HEADER]: pairingToken } : undefined,
       signal,
     });
   } catch (err) {

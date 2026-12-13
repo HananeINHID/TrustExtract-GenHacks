@@ -54,6 +54,8 @@ export const en = {
     dropzoneOr: "or",
     browse: "Browse files",
     supported: "File support depends on the connected Local AI adapter.",
+    pairingTokenLabel: "Local AI Companion pairing token",
+    pairingTokenHelp: "Copy LOCAL_API_TOKEN from local-ai/.env. It stays in this page's memory and is sent only to the loopback companion.",
     docType: "Document type",
     docTypePrompt: "Select…",
     langLabel: "Primary language",

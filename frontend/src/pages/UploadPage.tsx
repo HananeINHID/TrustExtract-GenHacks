@@ -6,7 +6,7 @@ import { Separator } from "../components/ui/Separator";
 import { Badge } from "../components/ui/Badge";
 import { useI18n } from "../i18n/index";
 import { usePipeline } from "../contexts/PipelineContext";
-import { checkLocalApiHealth } from "../services/localApiAdapter";
+import { checkLocalApiHealth, setLocalApiPairingToken } from "../services/localApiAdapter";
 import type { DocumentType, Language } from "../types/contracts";
 import { MOCK_FIXTURE_IDS } from "../types/contracts";
 
@@ -29,11 +29,21 @@ export function UploadPage() {
   const requested = useRef(false);
   const autoStarted = useRef(false);
   const [apiHealthy, setApiHealthy] = useState<boolean | null>(null);
+  const [pairingToken, setPairingToken] = useState("");
   const starting = requested.current &&
     ["importing", "extracting_text", "detecting_entities", "pseudonymizing"].includes(state.stage);
 
   const [healthAttempt, setHealthAttempt] = useState(0);
   const shouldStartDemo = searchParams.get("demo") === "1" && !autoStarted.current;
+
+  useEffect(() => {
+    if (state.mode === "mock") {
+      setPairingToken("");
+      setLocalApiPairingToken(null);
+    }
+  }, [state.mode]);
+
+  useEffect(() => () => setLocalApiPairingToken(null), []);
 
   useEffect(() => {
     setApiHealthy(null);
@@ -54,6 +64,10 @@ export function UploadPage() {
     requested.current = false;
     setFile(null);
     if (fileRef.current) fileRef.current.value = "";
+    if (mode === "mock") {
+      setPairingToken("");
+      setLocalApiPairingToken(null);
+    }
     setMode(mode);
   };
 
@@ -189,6 +203,30 @@ export function UploadPage() {
       {/* ── Local AI: file upload ────────────────────────────── */}
       {state.mode === "real" && (
         <div>
+          <div className="mb-6">
+            <label htmlFor="local-ai-pairing-token" className="block font-mono text-xs tracking-widest text-[#66645F] uppercase mb-2">
+              {t.newCase.pairingTokenLabel}
+            </label>
+            <input
+              id="local-ai-pairing-token"
+              type="password"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={pairingToken}
+              onChange={event => {
+                const value = event.currentTarget.value;
+                setPairingToken(value);
+                setLocalApiPairingToken(value);
+              }}
+              aria-describedby="local-ai-pairing-help"
+              className="w-full border border-[#D8CDBD] bg-[#FFFEF8] px-3 py-2 text-sm font-mono focus:border-[#3D4A2A] focus:outline-none"
+            />
+            <p id="local-ai-pairing-help" className="mt-2 text-xs text-[#66645F]">
+              {t.newCase.pairingTokenHelp}
+            </p>
+          </div>
+
           {apiHealthy === false && (
             <div className="mb-6 p-4 border border-red-200 bg-red-50 rounded-sm">
               <p className="text-sm text-red-800 font-medium mb-1">API locale indisponible</p>

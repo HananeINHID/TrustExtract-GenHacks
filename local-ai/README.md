@@ -146,12 +146,13 @@ temporary anonymized PDFs expire after 30 minutes, after download, or on gracefu
 server shutdown. A process crash can leave a temporary directory until the next
 startup's stale-session cleanup.
 
-**Frontend pairing integration is still required in this checkout.** The
-current `frontend/src/services/localApiAdapter.ts` does not send the pairing
-header or offer a pairing UI. Until the frontend owner integrates that header
-without exposing the token in a public build, hosted Real Mode uploads are
-intentionally rejected. Do not place `LOCAL_API_TOKEN` in a `VITE_` variable or
-commit it. The hosted-origin CORS allowlist alone does not make uploads usable.
+In Real Mode, enter the `LOCAL_API_TOKEN` from the ignored `local-ai/.env` in
+the pairing field. The frontend keeps it in page memory, sends it only as
+`X-TrustExtract-Local-Token` to the validated loopback companion, and clears it
+when switching back to Mock Mode. It is not stored in browser storage, included
+in a URL, or exposed through a `VITE_` variable. The companion still validates
+the request Origin and Host and compares the token before processing an upload.
+Never commit or share the `.env` file or token.
 
 ## Browser permissions and privacy
 

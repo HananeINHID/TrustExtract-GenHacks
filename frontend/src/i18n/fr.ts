@@ -52,6 +52,8 @@ export const fr: TranslationKey = {
     dropzoneOr: "ou",
     browse: "Parcourir les fichiers",
     supported: "Les formats acceptés dépendent de l’adaptateur IA locale connecté.",
+    pairingTokenLabel: "Jeton d’appairage du compagnon IA local",
+    pairingTokenHelp: "Copiez LOCAL_API_TOKEN depuis local-ai/.env. Il reste en mémoire dans cette page et n’est envoyé qu’au compagnon loopback.",
     docType: "Type de document",
     docTypePrompt: "Sélectionner…",
     langLabel: "Langue principale",

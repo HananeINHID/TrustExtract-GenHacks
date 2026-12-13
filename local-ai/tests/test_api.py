@@ -112,6 +112,29 @@ def test_upload_requires_pairing_token(client: TestClient) -> None:
     assert response.status_code == 401
 
 
+def test_upload_rejects_invalid_pairing_token(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+    invalid_token = "invalid-synthetic-token"
+    with caplog.at_level("DEBUG"):
+        response = client.post(
+            "/api/v1/anonymize",
+            headers={"Origin": HOSTED_ORIGIN, "X-TrustExtract-Local-Token": invalid_token},
+            files={"file": ("synthetic.pdf", _pdf(), "application/pdf")},
+        )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Pair this browser with the Local AI Companion first."
+    assert invalid_token not in caplog.text
+
+
+def test_upload_rejects_untrusted_host_even_with_valid_pairing_and_origin(client: TestClient) -> None:
+    untrusted_host_client = TestClient(api.app, base_url="http://attacker.example")
+    response = untrusted_host_client.post(
+        "/api/v1/anonymize",
+        headers={"Origin": HOSTED_ORIGIN, "X-TrustExtract-Local-Token": TOKEN},
+        files={"file": ("synthetic.pdf", _pdf(), "application/pdf")},
+    )
+    assert response.status_code == 400
+
+
 def test_unknown_download_without_origin_is_rejected(client: TestClient) -> None:
     response = client.get("/api/v1/download/00000000-0000-0000-0000-000000000000")
     assert response.status_code == 403
