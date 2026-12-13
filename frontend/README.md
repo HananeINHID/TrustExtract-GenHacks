@@ -57,70 +57,28 @@ available.
 Use `npm.cmd run dev` on Windows and `npm run dev` on Linux. See the
 [repository setup](../README.md#setup) for the complete setup on both systems.
 
-## Teammate integration handoff
+## Implemented integration
 
-1. **Local document entry point.** Implement the following exported type from
-   [src/services/localDocuments.ts](src/services/localDocuments.ts).
-   Pass the implementation as `localProcessor={processor}` on
-   `<PipelineProvider>` in [src/main.tsx](src/main.tsx).
-   The existing **Begin Analysis** action calls
-   `usePipeline().startLocalPipeline(input)` in Real Mode. Keep file
-   contents and processing local, honor `AbortSignal`, and use
-   `UnsupportedLocalFileError` for unsupported files.
+`src/main.tsx` provides the Local AI Companion adapter to `PipelineProvider`.
+The adapter accepts PDF files, validates that the configured API URL is
+loopback, and sends uploads to `POST /api/v1/anonymize`. In Real Mode, enter
+`LOCAL_API_TOKEN` from the ignored `local-ai/.env` in the password field. The
+token is kept in page memory, sent only in the pairing header to the loopback
+companion, and cleared when returning to Mock Mode or leaving the upload page.
+The local API still validates Host, Origin, and the token.
 
-   ```ts
-   type LocalDocumentProcessor = (
-     input: { file: File; documentType: DocumentType; language: Language },
-     signal: AbortSignal,
-   ) => Promise<{ originalText: string; spans: readonly SensitiveSpan[] }>;
-   ```
+The frontend converts Python's entity offsets to the `SensitiveSpan` interface
+using UTF-16 offsets. `reviewSpans.ts` generates the browser preview and
+session mapping. The reducer binds approval to the exact request and session
+revision; any edit invalidates approval. Firebase AI Logic receives only the
+approved five-field V1 request after App Check. The browser validates the
+structured result and can reconstruct placeholders locally. The academic
+FastAPI Cloud AI service is a separate evaluation path.
 
-2. **Detected spans and placeholders.** A `SensitiveSpan` has
-   `id: string`, `category: PseudonymCategory`, `startOffset: number`,
-   `endOffset: number`, and `source: "ner" | "rule" | "manual"`.
-   Return unique IDs and non-overlapping, start-inclusive/end-exclusive
-   **UTF-16** offsets into the exact returned `originalText`. Convert Python
-   code-point offsets when needed and resolve overlaps before returning.
-   [src/privacy/reviewSpans.ts](src/privacy/reviewSpans.ts) exports
-   `renderPseudonyms(originalText: string, spans: readonly SensitiveSpan[])`.
-   It generates bracketed `[CATEGORY_N]` tokens, reuses tokens for equal values
-   in the same category, and skips literal source-token collisions. It returns
-   `{ entities, pseudonymizedText, mappingTable }`. The map points from token
-   to original text. The processor returns source text and spans only, so
-   the UI does not reconcile separately generated text or maps.
-
-3. **Reviewed payload and App Check.** Keep the reducer in
-   [src/contexts/PipelineContext.tsx](src/contexts/PipelineContext.tsx)
-   authoritative. Approval is bound to the session revision and exact payload.
-   `hasApprovedPreview(session: DocumentSession): boolean` verifies that
-   binding. In [src/services/api.ts](src/services/api.ts),
-   `buildExtractionPayload(session: DocumentSession): V1ExtractionRequest`
-   builds the review preview. The reducer passes the approved five-field
-   snapshot to the Firebase adapter only after explicit approval. Editing the
-   preview invalidates approval. Real Mode rejects unchanged original text.
-
-4. **Firebase AI Logic.** [src/ai/cloudInference.ts](src/ai/cloudInference.ts)
-   exports
-   `generateInCloud(payload: V1ExtractionRequest, containsRawConfidential: boolean, signal?: AbortSignal): Promise<ExtractionResponse>`.
-   It uses the existing App Check initialization, the Gemini Developer API,
-   and `gemini-3.5-flash-lite`. The payload is sent as JSON separate from the
-   extraction instructions. The browser validates document-specific fields,
-   removes invalid placeholders with diagnostic warnings, and builds the V1
-   response. Mock Mode uses synthetic results. The standalone FastAPI Cloud
-   AI backend is used separately for academic evaluation.
-
-5. **Local reconstruction and joint end-to-end check.**
-   [src/services/api.ts](src/services/api.ts) exports
-   `reconstructValues(fields: Record<string, JsonValue>, mappingTable: Record<string, string>): Record<string, JsonValue>`.
-   Run it on response `extracted_fields` locally. It changes string values
-   recursively and preserves keys. Keep the map out of requests, logs, and
-   cloud persistence. Confirm App Check on the target origin, then use a
-   synthetic file to verify real local intake, correct spans and preview,
-   approval revocation after an edit, the exact outbound data, failure and
-   cancellation behavior, and separate protected and sensitive exports.
-   Compare observed network traffic against the
-   [approved V1 contract](../shared/interface_contract_v1.md).
-   Live inference and deployment require joint authorization.
+Mock Mode uses synthetic fixtures and canned responses with no external
+requests. Frontend tests mock local processing, Firebase, and App Check; they
+do not verify live model inference or live Firebase services. The Local AI
+model weights are not included in this checkout.
 
 
 ## Local checks
@@ -145,9 +103,9 @@ live Gemini or App Check exchanges.
 
 ## Known limitations
 
-Session history and mapping data are in memory. Login and registration are
-demo entry screens. Hosted Real Mode requires the loopback companion to allow
-the hosted origin and the browser to allow loopback access. Production App
-Check and live extraction still require joint end-to-end verification with
-a synthetic PDF. The frontend locks the patched Node gRPC dependency via an
-npm override.
+Session history and mapping data are in memory; the IndexedDB vault is not
+implemented. Login and registration are demo entry screens. Hosted Real Mode
+requires an installed, ready companion, a trusted origin, browser loopback
+permission, and pairing. Live App Check and Gemini extraction remain
+unverified in this checkout. The frontend locks the patched Node gRPC
+dependency via an npm override.

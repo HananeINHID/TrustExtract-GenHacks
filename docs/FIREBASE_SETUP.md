@@ -5,6 +5,12 @@
 TrustExtract relies on a **single shared Firebase project** for both team members.
 No remote Firebase resources are provisioned automatically during initialization. All infrastructure configurations are prepared as code in `firebase/` and `firebase.json`.
 
+**Implementation status:** this guide describes the planned Firebase resources
+and security rules. The verified web workflow currently calls Firebase AI
+Logic from the browser; authentication, Firestore persistence, and Storage
+flows are not implemented in the application. Do not treat the collection
+schemas below as evidence that documents are currently stored in Firebase.
+
 ---
 
 ## 2. Cloud Firestore Collections Specification

@@ -1,67 +1,53 @@
-# Project Overview
+# Project overview
 
-# TrustExtract — A Hybrid AI System for Privacy-Preserving Document Processing and Intelligent Information Extraction
+TrustExtract is a hybrid document-processing project. The browser provides a
+Privacy Lens for local review, a loopback Python companion handles PDF parsing
+and local entity detection, and Firebase AI Logic calls Gemini from the browser
+only after the user approves the V1 pseudonymized payload.
 
-> **Slogan:** Protect locally. Extract intelligently.
+## Current web workflow
 
----
+1. **Mock Mode:** built-in synthetic fixtures and canned responses exercise the
+   UI without network requests or credentials.
+2. **Real Mode intake:** the user pairs with the loopback Local AI Companion
+   using a token held in page memory, then selects a PDF.
+3. **Local processing:** the companion enforces Host, Origin, pairing, file
+   size, page-count, and text-length checks; it parses the PDF and detects
+   entities with the configured local model and rules.
+4. **Privacy Lens:** the browser displays the original and pseudonymized text
+   locally. The user can correct spans; any edit invalidates prior approval.
+5. **Cloud extraction:** after explicit approval, the browser sends only the
+   five V1 fields to Firebase AI Logic with App Check and validates Gemini's
+   structured response.
+6. **Optional reconstruction:** the browser can resolve placeholders from its
+   in-memory mapping. Reconstructed exports may contain sensitive values.
 
-## 1. Executive Summary
+The academic `cloud-ai/` FastAPI service and benchmark are a separate path for
+standalone evaluation. They are not the browser's Firebase AI Logic transport.
 
-**TrustExtract** is a hybrid artificial intelligence solution engineered to process confidential and sensitive documents (employment contracts, medical records, financial statements, administrative documents) while preventing the exposure of personal identifiable information (PII) to remote cloud models.
+## Scope and verification status
 
-Traditional approaches either:
-1. Transfer complete documents to public cloud LLMs, risking regulatory non-compliance (GDPR / HIPAA) and confidential data leakage; or
-2. Rely entirely on small local models, sacrificing the reasoning capabilities and structured extraction power of state-of-the-art multimodal foundation models.
+- Local PDF processing supports text-based PDFs. Scanned-only OCR is not
+  implemented.
+- The Local AI model artifacts are not included. Real NER inference is
+  **UNVERIFIED — Inférence réelle non vérifiée.**
+- Frontend Firebase AI Logic and App Check have mocked tests; live Firebase and
+  Gemini behavior has not been verified in this checkout.
+- Correspondence tables and original text remain in browser/application memory
+  for the current session. Durable IndexedDB vault storage is not implemented.
+- Firebase Auth, Firestore, and Storage flows are not part of the verified
+  workflow. Current account pages are demo entry screens; Firebase rules are
+  prepared configuration.
 
-TrustExtract bridges this divide by performing **local privacy-preserving preprocessing** (OCR, NER, pseudonymization, and human-in-the-loop review) on the user's device, while leveraging **Gemini models** (via Gemini API and Firebase AI Logic) strictly on sanitized, pseudonymized content.
+## Team responsibilities
 
----
+- **Local AI and privacy:** `local-ai/`, local detection and preprocessing, and
+  the browser's local privacy adapters.
+- **Cloud AI and evaluation:** `cloud-ai/`, Gemini academic extraction,
+  evaluation methodology, and frozen benchmark artifacts.
+- **Shared work:** React/TypeScript application, Firebase web integration,
+  shared contracts, testing, documentation, and deployment preparation.
 
-## 2. General Workflow (10-Step Lifecycle)
-
-1. **Document Ingestion**: The user imports a PDF, TXT, or scan in the client interface.
-2. **Local Text Extraction**: Text is extracted locally using PyMuPDF / Tesseract or client parsers.
-3. **Sensitive Entity Detection**: A local AI model (CamemBERT / XLM-RoBERTa or Gemini Nano) detects sensitive entities.
-4. **Consistent Pseudonymization**: PII is replaced with consistent placeholders (`PERSON_001`, `COMPANY_001`, `DATE_001`).
-5. **Human Review & Validation**: The user reviews, adjusts, and approves the pseudonymized document.
-6. **Egress Guard Verification**: Only user-approved, verified content is authorized for transmission to the cloud.
-7. **Cloud AI Extraction**: Gemini extracts structured key information from the pseudonymized document.
-8. **Structured Output Generation**: The output is validated against strict JSON schemas, preserving placeholder tokens.
-9. **Secure Cloud Persistence**: Firebase stores pseudonymized documents and extraction results (never original files).
-10. **Local Result Consultation**: The user views results, with the option to reconstruct original values locally via the private vault.
-
-Original documents and mapping tables remain **strictly and exclusively** on the user's machine.
-
----
-
-## 3. Team Responsibilities & Division of Labor
-
-We are two Master Data & Artificial Intelligence students collaborating on this system:
-
-- **Member 1 — Local AI & Privacy (`local-ai/`)**:
-  - NER model research and dataset preparation (French / Multilingual).
-  - Fine-tuning of CamemBERT and XLM-RoBERTa for token classification.
-  - Local OCR and text extraction (PyMuPDF, Tesseract).
-  - Sensitive entity detection, pseudonymization engine, and local vault.
-  - Model evaluation (Precision, Recall, F1-score) and optimization / quantization.
-  - Local processing UI and validation components.
-
-- **Member 2 — Cloud AI & Information Extraction (`cloud-ai/`)**:
-  - Gemini model benchmarking and selection via the Google Gen AI SDK (`google-genai`).
-  - Cloud AI extraction pipeline and prompt engineering (zero-shot, few-shot, classification).
-  - Structured JSON generation, Pydantic validation, and extraction quality evaluation.
-  - FastAPI REST API development and Docker containerization.
-
-- **Shared Responsibilities**:
-  - React/TypeScript frontend application (`frontend/`).
-  - Firebase Authentication, Cloud Firestore, Firebase Storage, and Hosting.
-  - Firebase AI Logic hybrid inference and App Check attestation.
-  - End-to-end testing, documentation, and final deployment.
-
----
-
-## 4. Dual Delivery Tracks
-
-1. **Academic Track**: Demonstrates local NLP token classification (CamemBERT/XLM-RoBERTa) paired with a containerized FastAPI service consuming Gemini API.
-2. **Hackathon Track (Google #BuildHybridAI 2026)**: Implements client-side hybrid routing with Gemini Nano on-device in Google Chrome and Gemini Cloud via Firebase AI Logic.
+See [`docs/TASK_DISTRIBUTION.md`](TASK_DISTRIBUTION.md) for the project task
+distribution and [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) for the implemented
+data boundaries.

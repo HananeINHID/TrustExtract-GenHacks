@@ -1,9 +1,10 @@
 # TrustExtract
 
-TrustExtract separates local document review from cloud extraction. The
-frontend defaults to **Mock Mode**, which runs synthetic examples without
-credentials. **Real Mode** currently uses the local academic FastAPI service
-after explicit approval. Real uploads still require the Local AI adapter.
+TrustExtract reviews documents locally, masks sensitive spans, and sends only
+the exact user-approved pseudonymized request to Gemini. **Mock Mode** runs
+synthetic examples without credentials. **Real Mode** uses a loopback Local AI
+Companion for PDF analysis and Firebase AI Logic from the browser for cloud
+extraction.
 
 ## Setup
 
@@ -32,50 +33,91 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-The frontend opens at `http://127.0.0.1:5173`. The two Python modules use
-separate virtual environments for tests because both have evaluation modules.
-See [Frontend setup and integration](frontend/README.md) for Firebase
-environment variables, App Check, Debug Provider, and the Local AI handoff.
-See [Cloud AI setup](cloud-ai/README.md) for server-only configuration, the
-academic API, and offline test commands.
-For the end-user Local AI Companion installation, model integrity checks,
-startup, browser permissions, and troubleshooting, see
+The frontend opens at `http://127.0.0.1:5173`. The Python modules use separate
+virtual environments because both contain an `app` package and evaluation
+code. See [Frontend setup](frontend/README.md),
+[Cloud AI setup](cloud-ai/README.md), and
 [Local AI Companion setup](local-ai/README.md).
+
+To use Real Mode, start the Local AI Companion and enter `LOCAL_API_TOKEN` from
+the ignored `local-ai/.env` in the pairing field. The token stays in page memory
+and is sent only to the loopback companion. Real PDF analysis also requires the
+approved model artifacts, which are not included in this repository. The
+companion reports not-ready when they are missing.
 
 ## Integration status
 
-| Feature | Freeze status |
+| Feature | Verified status |
 |---|---|
-| Browser Firebase App Check | Implemented with reCAPTCHA Enterprise. Localhost debug verification was previously confirmed. Hosted attestation needs joint verification. |
-| Synthetic frontend workflow | Verified with browser smoke checks and mocked integration tests. Mock Mode uses canned synthetic outputs. |
-| Real file intake | Blocked on the teammate's production Local AI processor. The frontend exposes a typed local boundary and fails closed without it. |
-| Academic FastAPI extraction | Verified offline and in the earlier live evaluation. The configured HTTP routes are restricted to direct loopback in approved local environments. |
-| Hosted Firebase AI Logic | Adapter interfaces exist. Wiring the approved V1 revision to the Firebase path and validating its runtime behavior are joint tasks. |
-| Auth, persistence, and deployment | Joint integration tasks. The current account pages are demo entry screens. |
+| Mock Mode | Synthetic workflow and canned results are covered by Vitest. It makes no Local AI, Firebase, or Gemini requests. |
+| Pairing transport | Frontend header transport and Local AI valid, invalid, absent-token, Host, and Origin cases are covered by synthetic tests. |
+| Local PDF and NER | The FastAPI route and limits have synthetic tests. **UNVERIFIED — Inférence réelle non vérifiée.** Approved model weights are not present in the checkout. |
+| Firebase AI Logic | Browser adapter and App Check behavior have mocked tests. Live App Check attestation and Gemini inference are not verified here. |
+| Academic Cloud AI | Offline tests exercise its V1 API and pipeline. Live Gemini calls are separate from the browser workflow. |
+| Authentication and persistence | Login and registration are demo screens. Firestore and Storage rules are present, but persistence is not part of the verified application flow. The local correspondence table remains in session memory; the IndexedDB vault is not implemented. |
 
 The [approved V1 contract](shared/interface_contract_v1.md) defines the
-five-field cloud request and the response envelope. Original files, source
-text, and the correspondence table stay local. Review protects the chosen
-payload, and placeholder integrity alone cannot establish that every sensitive
-value was detected. Reconstructed downloads can contain original values.
+five-field cloud request. Original text and the correspondence table are
+returned from the loopback companion to the browser and remain local; they are
+not included in Firebase AI Logic requests. User review reduces exposure but
+does not prove that every sensitive value was detected. Reconstructed exports
+can contain original values.
 
 ## Scientific evaluation
 
-The completed standalone Gemini benchmark used `gemini-3.5-flash-lite` on
-60 frozen synthetic pseudonymized documents. It measured **96.78% micro-F1**,
-**42/60 exact document matches**, and **319/319 expected pseudonym tokens
-preserved**. This measures standalone cloud extraction and does not measure
-Local AI detection, Firebase AI Logic, or end-to-end privacy.
+The frozen standalone Gemini benchmark used `gemini-3.5-flash-lite` on 60
+synthetic pseudonymized documents. It reported **96.78% micro-F1**, **42/60
+exact document matches**, and **319/319 expected pseudonym tokens preserved**.
+These are historical standalone cloud-extraction results; they do not measure
+Local AI detection, Firebase AI Logic, or end-to-end privacy. No evaluation
+results were changed during the pairing work.
 
 [Scientific report](cloud-ai/docs/cloud_ai_evaluation_report.md) ·
 [Hackathon summary](cloud-ai/docs/hackathon_results_summary.md) ·
 [Full JSON results](cloud-ai/benchmark-results/full.json) ·
 [Full CSV results](cloud-ai/benchmark-results/full.csv)
 
-## Ownership and freeze
+## Architecture and demonstration
 
-Local AI is owned by Member 1. Cloud AI and the standalone benchmark are
-owned by Member 2. Frontend integration and deployment are joint work.
-Keep the approved contract and frozen benchmark artifacts intact.
+See [Architecture](docs/ARCHITECTURE.md) for the implemented browser, loopback,
+and academic-service boundaries. [Demo script](docs/DEMO.md) is designed for a
+three-minute recording and marks live flows that still require setup or
+verification.
+
+## Origin and what's new
+
+### Origin
+
+This project is based on the submitted snapshot tagged
+`v1-buildhybridai-submitted` (`be5fb57186118bace3162bc75aac28a0a8909801`).
+The tag and its history are preserved.
+
+### GenHacks work
+
+Use this history range to identify the exact post-submission commits on the
+current branch:
+
+```powershell
+git log v1-buildhybridai-submitted..karimak__
+```
+
+The pairing implementation adds a browser password field, in-memory token
+handling for the Local AI Companion, and tests for valid, invalid, absent, and
+unauthorized requests. The associated tests and documentation describe the
+verified boundaries and missing model/live-service prerequisites. No unrelated
+older functionality is presented as new work.
+
+### Credits
+
+| Contributor | Contributions |
+|---|---|
+| Hanane | Cloud AI extraction and standalone evaluation |
+| Karima | Local AI and privacy; Local AI pairing integration |
+| Shared work | Frontend integration and deployment preparation |
+
+These credits follow the project task distribution and the changes recorded in
+the post-submission history range above.
+
+## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
