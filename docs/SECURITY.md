@@ -13,14 +13,16 @@ The system differentiates between two trust perimeters:
 
 1. **Local Security Perimeter (Trusted)**:
    - User device / workstation.
-   - Houses original PDF, TXT, and image documents.
-   - Houses local correspondence tables and mapping registries (in local vault).
-   - Houses local OCR engines and local NER / on-device models.
+   - Holds the original PDF, source text, detected spans, and correspondence
+     mapping in the Local AI Companion's in-memory session.
+   - Runs local PDF parsing, rules, and the configured NER model. OCR is not
+     implemented for scanned-only PDFs.
 
 2. **Cloud Security Perimeter (Semi-Trusted / Untrusted for Raw PII)**:
-   - External Gemini API via FastAPI or Firebase AI Logic.
+   - Firebase AI Logic and Gemini receive the approved pseudonymized request.
    - Cloud Firestore and Firebase Storage.
-   - Must receive **only** pseudonymized, approved text and non-sensitive structured metadata.
+   - Firestore and Storage rules are present, but the application does not
+     currently persist document data there.
 
 ---
 
@@ -38,8 +40,12 @@ The system differentiates between two trust perimeters:
 - Reconstructed results and reconstructed exports contain sensitive values and remain local user-controlled outputs.
 
 ### Egress Guard & Cloud Fallback Prohibition
-- In `frontend/src/privacy/egressGuard.ts` and `frontend/src/ai/hybridRouter.ts`, any request containing raw confidential content is blocked from cloud execution.
-- If on-device inference (Gemini Nano) is unavailable, the application **fails closed**. Silent fallback via `InferenceMode.PREFER_ON_DEVICE` is strictly forbidden for confidential inputs.
+- The browser cloud adapter in `frontend/src/ai/cloudInference.ts` checks the
+  approved V1 payload before calling Firebase AI Logic. The Python companion
+  supplies only the payload associated with the currently approved revision.
+- If local companion processing or App Check fails, cloud extraction is not
+  allowed to proceed. The current workflow does not use Gemini Nano or an
+  automatic on-device-to-cloud fallback.
 
 ### Firestore Rules
 - `contains_original_pii` must be explicitly set to `false`.

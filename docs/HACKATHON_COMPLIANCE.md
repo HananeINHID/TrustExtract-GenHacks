@@ -8,19 +8,19 @@ References:
 
 ## Implemented code and configuration
 
-- Separate academic NER + FastAPI path and browser Firebase AI Logic adapter
+- Python/FastAPI local document workflow, Jinja templates, HTMX interactions,
+  and browser Firebase AI Logic adapter
 - Shared JSON contracts
 - Firestore and Storage rule templates (application persistence is not implemented)
 - App Check initialization pattern (debug token in development only)
-- Hybrid router that **does not** auto-fallback raw confidential text to cloud
-- UI distinction between local and cloud processing
-- `inferenceSource` audit hook (observability, not a security control)
+- Explicit reviewed V1 egress guard; raw confidential text does not fall back
+  to cloud inference
+- `inferenceSource` handling (observability, not a security control)
 
 ## Not verified or not implemented in this checkout
 
 - Live Firebase AI Logic inference and production App Check attestation
-- Gemini Nano download / Chrome Prompt API user-activation flow in the UI
-- Full on-device PII pipeline in the browser
+- Gemini Nano / Chrome Prompt API integration
 - End-to-end hackathon demo on Firebase Hosting
 - The approved Local AI model artifacts; real local NER inference remains unverified
 
@@ -30,9 +30,23 @@ References:
 - Enable AI Logic and enforce App Check
 - Register the web app and debug tokens
 
+## Remaining submission work
+
+- Resolve the web-track requirement with the organizers before representing
+  this build as eligible.
+- Confirm model redistribution rights and arrange authorized judge access to
+  every artifact needed for a Real Mode run.
+- Confirm participant eligibility, team membership and representative, and
+  disclose pre-existing work as required.
+- Obtain authorization for public repository visibility and complete the
+  credential and private-data review before publishing.
+- Prepare English testing instructions and an English or English-subtitled
+  public demo of up to three minutes. Use synthetic documents and omit tokens,
+  private URLs, and credentials from the recording.
+
 The Chrome Prompt API/Nano entries below describe a possible future on-device
-path. They are not wired into the current web workflow; the active Local AI
-path uses the Python companion, while cloud extraction uses Firebase AI Logic.
+path. They are not wired into the current web workflow; local detection uses
+the Python companion, while cloud extraction uses Firebase AI Logic.
 
 ## Future on-device path reference
 

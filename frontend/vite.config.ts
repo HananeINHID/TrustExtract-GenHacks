@@ -18,5 +18,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     environmentOptions: { jsdom: { url: "http://localhost/" } },
+    // Let jsdom provide its in-memory Storage instead of Node 26's global.
+    execArgv: Number(process.versions.node.split(".")[0]) >= 26 ? ["--no-experimental-webstorage"] : [],
   },
 });

@@ -1,9 +1,10 @@
 # Project overview
 
-TrustExtract is a hybrid document-processing project. The browser provides a
-Privacy Lens for local review, a loopback Python companion handles PDF parsing
-and local entity detection, and Firebase AI Logic calls Gemini from the browser
-only after the user approves the V1 pseudonymized payload.
+TrustExtract is a hybrid document-processing project. A loopback Python
+FastAPI companion handles the application workflow, PDF parsing, local entity
+detection, privacy review, and server-rendered Jinja templates. HTMX drives the
+interface; a small browser TypeScript adapter calls Firebase AI Logic only
+after approval of the V1 pseudonymized payload.
 
 ## Current web workflow
 
@@ -14,9 +15,9 @@ only after the user approves the V1 pseudonymized payload.
 3. **Local processing:** the companion enforces Host, Origin, pairing, file
    size, page-count, and text-length checks; it parses the PDF and detects
    entities with the configured local model and rules.
-4. **Privacy Lens:** the browser displays the original and pseudonymized text
-   locally. The user can correct spans; any edit invalidates prior approval.
-5. **Cloud extraction:** after explicit approval, the browser sends only the
+4. **Privacy Lens:** Jinja renders the original and pseudonymized text locally.
+   HTMX submits corrections; any edit invalidates prior approval.
+5. **Cloud extraction:** after explicit approval, the browser adapter sends only the
    five V1 fields to Firebase AI Logic with App Check and validates Gemini's
    structured response.
 6. **Optional reconstruction:** the browser can resolve placeholders from its
@@ -45,7 +46,7 @@ standalone evaluation. They are not the browser's Firebase AI Logic transport.
   the browser's local privacy adapters.
 - **Cloud AI and evaluation:** `cloud-ai/`, Gemini academic extraction,
   evaluation methodology, and frozen benchmark artifacts.
-- **Shared work:** React/TypeScript application, Firebase web integration,
+- **Shared work:** Python/HTMX application, browser Firebase integration,
   shared contracts, testing, documentation, and deployment preparation.
 
 See [`docs/TASK_DISTRIBUTION.md`](TASK_DISTRIBUTION.md) for the project task

@@ -1,10 +1,11 @@
 # TrustExtract
 
 TrustExtract reviews documents locally, masks sensitive spans, and sends only
-the exact user-approved pseudonymized request to Gemini. **Mock Mode** runs
-synthetic examples without credentials. **Real Mode** uses a loopback Local AI
-Companion for PDF analysis and Firebase AI Logic from the browser for cloud
-extraction.
+the exact user-approved pseudonymized request to Gemini. The application
+workflow is served by FastAPI and Jinja templates, with HTMX interactions.
+**Mock Mode** runs synthetic examples without credentials. **Real Mode** uses a
+loopback Local AI Companion for PDF analysis and the browser Firebase SDK for
+cloud extraction.
 
 ## Setup
 
@@ -75,8 +76,8 @@ results were changed during the pairing work.
 
 ## Architecture and demonstration
 
-See [Architecture](docs/ARCHITECTURE.md) for the implemented browser, loopback,
-and academic-service boundaries. [Demo script](docs/DEMO.md) is designed for a
+See [Architecture](docs/ARCHITECTURE.md) for the implemented Python/HTMX,
+browser SDK, loopback, and academic-service boundaries. [Demo script](docs/DEMO.md) is designed for a
 three-minute recording and marks live flows that still require setup or
 verification.
 

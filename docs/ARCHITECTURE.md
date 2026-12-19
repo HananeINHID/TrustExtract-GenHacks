@@ -1,42 +1,45 @@
 # TrustExtract architecture
 
 TrustExtract keeps PDF processing and identity reconstruction on the user's
-device. Gemini receives only the exact pseudonymized request that the user
-reviews and approves in the browser.
+device. The Local AI Companion is a Python FastAPI application that renders
+Jinja templates; HTMX drives its document, review, and results interactions.
+The small TypeScript entry point configures HTMX and calls Firebase AI Logic
+from the browser. Gemini receives only the exact pseudonymized request that
+the user reviews and approves.
 
 ## Implemented web flow
 
 ```mermaid
 flowchart LR
   pdf[PDF selected in browser] -->|loopback + pairing token| companion[Local FastAPI Companion]
-  companion -->|original text, spans, local map| browser[Browser memory]
-  browser --> lens[Privacy Lens: edit and review]
+  companion -->|Jinja templates and HTMX fragments| ui[Python rendered interface]
+  ui --> lens[Privacy Lens: edit and review]
   lens -->|explicit approval| guard[V1 egress guard]
   guard -->|5-field request + App Check| firebase[Firebase AI Logic]
   firebase --> gemini[Gemini]
   gemini -->|structured response| browser
-  browser -->|optional local reconstruction| result[Results and export]
+  ui -->|optional local reconstruction| result[Results and export]
   cloud[Academic Cloud AI API and benchmark] -. separate academic path .-> gemini
 ```
 
-1. The browser accepts PDF files for the Local AI Companion. It validates the
-   configured API URL as loopback and sends the file to `POST /api/v1/anonymize`.
+1. FastAPI serves the Jinja interface. HTMX sends PDF uploads to the local
+   companion; the browser validates the configured API URL as loopback.
 2. The companion validates Host, Origin, pairing token, PDF type, upload size,
    page count, and extracted-text length. It extracts text with PyMuPDF and
    detects entities with the configured local model and rule-based logic.
-3. The response returns to the browser over loopback. Original text, spans, and
-   the correspondence table are held in the current application session; they
-   are not sent to Firebase. The companion also creates a temporary
-   pseudonymized PDF for a one-time local download.
-4. The Privacy Lens lets the user inspect and correct spans. Any edit changes
-   the revision and invalidates the previous approval.
-5. After approval, the browser egress guard permits exactly the V1 request
-   fields: `schema_version`, `document_id`, `document_type`, `language`, and
-   `anonymized_text`. Firebase App Check is obtained before Firebase AI Logic
-   calls Gemini from the browser.
-6. The browser validates the structured response and can reconstruct returned
-   placeholder values locally. Reconstruction is recursive over JSON values;
-   keys and response metadata remain unchanged.
+3. The companion renders review fragments containing original text,
+   pseudonymized text, detected spans, and the correspondence table. These stay
+   in the local application session and are not sent to Firebase. It also
+   creates a temporary pseudonymized PDF for a one-time local download.
+4. HTMX submits Privacy Lens edits to Python. Each edit changes the revision
+   and invalidates prior approval.
+5. After approval, the TypeScript cloud adapter obtains Firebase App Check and
+   sends exactly the V1 fields: `schema_version`, `document_id`,
+   `document_type`, `language`, and `anonymized_text` to Firebase AI Logic.
+6. The adapter validates the structured response and posts it to the local
+   companion, which renders results and reconstructs placeholder values using
+   the session mapping. Reconstruction is recursive over JSON values; keys and
+   response metadata remain unchanged.
 
 Mock Mode uses built-in synthetic fixtures and canned extraction responses. It
 does not call the Local AI Companion, Firebase, or Gemini.
@@ -55,16 +58,13 @@ unchanged by the frontend pairing integration.
 
 ## Boundaries and implemented limitations
 
-- The browser UI, Privacy Lens, approval state, Firebase SDK, App Check, and
-  local reconstruction remain in TypeScript because they run in the browser
-  and handle interactive local state.
-- PDF parsing, local NER, rule-based detection, and the academic Cloud AI API
-  are Python responsibilities.
-- No additional Python migration is justified by the current architecture:
-  the remaining web responsibilities depend on browser SDKs, user review, and
-  session-local privacy state. Moving those into Python would require a new
-  server path for browser Firebase calls or move sensitive state out of the
-  browser. Language share is not a useful target by itself.
+- FastAPI owns application routes, session state, privacy review, approvals,
+  exports, PDF parsing, local NER, and reconstruction. Jinja renders pages and
+  fragments; HTMX handles review and navigation interactions.
+- TypeScript is limited to the HTMX bootstrap, loopback request safeguards,
+  and Firebase AI Logic/App Check adapter. Firebase's supported Web SDK runs
+  in the browser.
+- The standalone academic Cloud AI API and evaluation pipeline are Python.
 - The pairing token is entered in Real Mode, kept in page memory, and sent in
   `X-TrustExtract-Local-Token` only to the URL that passes the loopback check.
   It is cleared when switching to Mock Mode or leaving the upload page. It is
@@ -72,8 +72,8 @@ unchanged by the frontend pairing integration.
 - The companion keeps its existing Host, Origin, and constant-time token
   checks. CORS is an additional browser boundary, not authentication.
 - The correspondence table and reconstructed values are session-only in the
-  current web application. `frontend/src/privacy/localVault.ts` is a stub;
-  durable IndexedDB persistence is not implemented.
+  local companion. Durable database or browser vault persistence is not
+  implemented.
 - Firebase authentication, Firestore persistence, and Storage persistence are
   not part of the verified web workflow. The rules in `firebase/` are prepared
   configuration, not evidence that those flows are active.

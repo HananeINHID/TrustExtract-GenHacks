@@ -45,6 +45,12 @@ requires a trusted Origin and `X-TrustExtract-Local-Token`; Host validation,
 pairing, request limits, and temporary download rules remain enforced by the
 companion. See [`local-ai/README.md`](../local-ai/README.md).
 
+The server-rendered application also exposes HTMX routes under `/ui/` for page
+fragments, mock workflows, local upload/review edits, approval, approved-payload
+retrieval, result validation, and exports. Real document operations require
+the pairing header. These local routes are not part of the academic V1 cloud
+API.
+
 ## Browser Firebase AI Logic flow
 
 The web app does not proxy Gemini requests through the academic FastAPI service.

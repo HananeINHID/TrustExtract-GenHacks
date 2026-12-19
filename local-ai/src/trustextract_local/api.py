@@ -47,15 +47,6 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="TrustExtract Local API", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=load_settings().allowed_origins,
-    allow_credentials=False,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", PAIRING_HEADER],
-    max_age=600,
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOOPBACK_HOSTS)
 
 
 class UploadLimitMiddleware:
@@ -261,6 +252,19 @@ async def local_security_checks(request: Request, call_next):
     return await call_next(request)
 
 
+# Middleware added last runs first. Validate Host before CORS can answer a
+# preflight, then let CORS wrap security and upload-limit responses.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=load_settings().allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", PAIRING_HEADER],
+    max_age=600,
+)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOOPBACK_HOSTS)
+
+
 def _utf16_offset(text: str, codepoint_offset: int) -> int:
     return len(text[:codepoint_offset].encode("utf-16-le")) // 2
 
@@ -400,14 +404,18 @@ async def _anonymize_upload(file: UploadFile) -> dict[str, Any]:
 @app.get("/api/v1/download/{session_id}")
 def download_anonymized_pdf(session_id: str) -> FileResponse:
     _prune_sessions()
-    session = SESSIONS.get(session_id)
-    if not session or not session["pdf"].is_file():
+    # Consume the capability before streaming so overlapping requests cannot reuse it.
+    session = SESSIONS.pop(session_id, None)
+    if not session:
+        raise HTTPException(status_code=404, detail="Anonymized document not found or expired.")
+    if not session["pdf"].is_file():
+        shutil.rmtree(session["directory"], ignore_errors=True)
         raise HTTPException(status_code=404, detail="Anonymized document not found or expired.")
     return FileResponse(
         session["pdf"],
         media_type="application/pdf",
         filename="document_anonymise.pdf",
-        background=BackgroundTask(_delete_session, session_id),
+        background=BackgroundTask(shutil.rmtree, session["directory"], ignore_errors=True),
     )
 
 
