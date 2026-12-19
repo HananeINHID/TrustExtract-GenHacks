@@ -1,0 +1,39 @@
+<section class="workspace-grid">
+  {% if view == "home" or view == "dashboard" %}
+  <article class="panel">
+    <p class="eyebrow">Real Mode</p>
+    <h3>Analyser un PDF localement</h3>
+    <p class="muted">Le PDF reste sur votre appareil. Le modèle local détecte des segments à vérifier avant toute demande d'extraction cloud.</p>
+    <form hx-post="/ui/upload" hx-target="#workspace" hx-swap="innerHTML" hx-encoding="multipart/form-data" data-requires-pairing>
+      <div class="field"><label for="document-type">Type de document</label><select id="document-type" name="document_type"><option value="employment_contract">Contrat de travail</option><option value="invoice">Facture</option><option value="cv">CV</option></select></div>
+      <div class="field"><label for="language">Langue</label><select id="language" name="language"><option value="fr">Français</option><option value="en">English</option></select></div>
+      <div class="field"><label for="pdf-file">Fichier PDF</label><input id="pdf-file" name="file" type="file" accept="application/pdf,.pdf" required /></div>
+      <button class="button" type="submit">Traiter localement</button>
+    </form>
+  </article>
+  <article class="panel">
+    <p class="eyebrow">Mock Mode</p>
+    <h3>Essayer avec des exemples synthétiques</h3>
+    <p class="muted">Le compagnon local fournit ces exemples synthétiques. Aucun PDF réel n'est traité et aucun appel Firebase AI Logic/Gemini n'est effectué. Le token de pairing est effacé en quittant Real Mode.</p>
+    <div class="fixture-list">
+      <form class="fixture" hx-post="/ui/mock" hx-target="#workspace" hx-swap="innerHTML" data-mock-mode>
+        <input type="hidden" name="fixture_id" value="HYBRID_DEV_FR_CONTRACT_001" />
+        <span>Contrat français synthétique</span><button class="button secondary" type="submit">Ouvrir</button>
+      </form>
+      <form class="fixture" hx-post="/ui/mock" hx-target="#workspace" hx-swap="innerHTML" data-mock-mode>
+        <input type="hidden" name="fixture_id" value="HYBRID_DEV_EN_CV_001" />
+        <span>CV anglais synthétique</span><button class="button secondary" type="submit">Ouvrir</button>
+      </form>
+    </div>
+  </article>
+  {% elif view == "history" %}
+  <article class="panel"><p class="eyebrow">Historique local</p><h3>Sessions de cette instance</h3><p class="muted">Les documents et mappings ne sont pas persistés. Les sessions de revue restent uniquement en mémoire pendant 30 minutes.</p>
+    {% if history %}<div class="history-list">{% for item in history %}<div class="history-row"><div><strong>{{ item.document_type }}</strong><span>{{ item.language|upper }} · {{ item.status }} · révision {{ item.revision }}</span></div><code>{{ item.session_id }}</code></div>{% endfor %}</div>
+    {% else %}<p class="empty-state">Aucune session de cette instance. Les documents précédents ne sont pas conservés après fermeture du compagnon.</p>{% endif %}
+  </article>
+  {% elif view == "settings" %}
+  <article class="panel"><p class="eyebrow">Paramètres</p><h3>Confidentialité et services</h3><p class="muted">Le pairing est gardé dans le champ de cette page. La configuration Firebase et App Check est fournie au build frontend et n'est pas stockée par le compagnon.</p><p class="muted">Poids NER disponibles : <strong>{{ "oui" if model_loaded else "non" }}</strong>. Firebase App Check est vérifié au moment d'une extraction réelle.</p></article>
+  {% elif view == "login" or view == "register" %}
+  <article class="panel"><p class="eyebrow">Compte de démonstration</p><h3>{{ title }}</h3><p class="muted">Firebase Authentication n'est pas configuré pour cette interface locale. Aucun mot de passe n'est collecté. Explorez les fonctions avec des données synthétiques.</p><a class="button secondary" href="#home" hx-get="/ui/view/home" hx-target="#workspace">Continuer en mode démo</a></article>
+  {% endif %}
+</section>

@@ -1,0 +1,12 @@
+numpy
+pandas
+scikit-learn
+pymupdf
+pillow
+python-dotenv
+pydantic
+torch
+transformers
+fastapi
+uvicorn[standard]
+python-multipart

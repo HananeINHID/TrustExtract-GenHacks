@@ -4,6 +4,9 @@ Academic remote extraction service using **Gemini API** through the current **Go
 
 This module does **not** train or host an open-source LLM.
 
+For complete Windows/Linux environment setup, `.env` configuration, live Gemini
+connection checks, and Docker commands, see the [standalone setup guide](../docs/CLOUD_AI_SETUP.md).
+
 ## Run locally
 
 From the `cloud-ai` directory, install `requirements.txt` into a Python virtual

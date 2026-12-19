@@ -1,6 +1,11 @@
 # Deployment
 
-The team deployed the React application to [Firebase Hosting](https://trustextract.web.app) and reports a successful manual hybrid test. [firebase.json](../firebase.json) serves `frontend/dist` and rewrites SPA paths to `/index.html`.
+Firebase Hosting serves the built static HTMX frontend assets at
+[trustextract.web.app](https://trustextract.web.app). The Python Local AI
+Companion serves the Jinja application and local document workflow. The hosted
+page uses its small TypeScript Firebase AI Logic adapter for approved cloud
+inference. See [firebase.json](../firebase.json) and the companion deployment
+requirements below.
 
 ## Hosting release
 

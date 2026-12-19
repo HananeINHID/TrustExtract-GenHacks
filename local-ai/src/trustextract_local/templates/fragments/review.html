@@ -1,0 +1,59 @@
+<section class="panel">
+  <div class="workspace-heading">
+    <div><p class="eyebrow">Privacy Lens · révision {{ review.revision }}</p><h3>{{ "Exemple synthétique" if review.origin == "fixture" else "Document local" }}</h3></div>
+    <span class="status-pill">{{ review.document_type }} · {{ review.language }}</span>
+  </div>
+  {% if message %}<p class="muted">{{ message }}</p>{% endif %}
+  <div class="review-columns">
+    <div><span class="field-label">Texte source · local</span><pre class="text-pane">{{ review.originalText }}</pre></div>
+    <div><span class="field-label">Aperçu pseudonymisé</span><pre class="text-pane">{{ review.pseudonymizedText }}</pre></div>
+  </div>
+  <h3>Segments détectés · {{ review.entities|length }}</h3>
+  <div class="entity-list">
+    {% for entity in review.entities %}
+    <form class="entity-row" hx-post="{{ '/ui/edit' if review.origin == 'local' else '/ui/mock-edit' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
+      <input type="hidden" name="session_id" value="{{ review.sessionId }}" />
+      <input type="hidden" name="revision" value="{{ review.revision }}" />
+      <input type="hidden" name="entity_id" value="{{ entity.id }}" />
+      <code>{{ entity.originalValue }} → {{ entity.pseudonym }}</code>
+      <select name="category" aria-label="Catégorie pour {{ entity.originalValue }}">
+        {% for category in categories %}<option value="{{ category }}" {% if category == entity.category %}selected{% endif %}>{{ category }}</option>{% endfor %}
+      </select>
+      <span class="button-row">
+        <button class="button secondary" name="action" value="reclassify" type="submit">Classer</button>
+        <button class="button danger" name="action" value="remove" type="submit">Retirer</button>
+      </span>
+    </form>
+    {% else %}<p class="muted">Aucun segment détecté. L'envoi cloud réel restera bloqué tant qu'aucune donnée n'est pseudonymisée.</p>{% endfor %}
+  </div>
+  <form class="panel" hx-post="{{ '/ui/edit' if review.origin == 'local' else '/ui/mock-edit' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
+    <input type="hidden" name="session_id" value="{{ review.sessionId }}" />
+    <input type="hidden" name="revision" value="{{ review.revision }}" />
+    <input type="hidden" name="action" value="add" />
+    <h3>Ajouter une valeur exacte</h3>
+    <div class="workspace-grid">
+      <div class="field"><label>Valeur présente dans le texte</label><input name="value" required /></div>
+      <div class="field"><label>Catégorie</label><select name="category">{% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></div>
+    </div>
+    <button class="button secondary" type="submit">Ajouter aux segments</button>
+  </form>
+  {% if review.downloadUrl %}<p><a class="button secondary" href="{{ review.downloadUrl }}" data-local-download>Télécharger le PDF pseudonymisé</a></p>{% endif %}
+  <form class="approval" hx-post="{{ '/ui/approve' if review.origin == 'local' else '/ui/mock-approve' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
+    <input type="hidden" name="session_id" value="{{ review.sessionId }}" />
+    <input type="hidden" name="revision" value="{{ review.revision }}" />
+    <label><input type="checkbox" name="confirmed" value="yes" required /> J'ai relu et approuvé le texte pseudonymisé ci-dessus.</label>
+    <button class="button" type="submit">Approuver cette révision</button>
+  </form>
+  {% if review.approval %}
+    <p class="warning">Cette révision est approuvée. Toute modification annulera l'approbation.</p>
+    {% if review.origin == "fixture" %}
+      <form hx-post="/ui/mock-extract" hx-target="#workspace" hx-swap="innerHTML" data-mock-mode>
+        <input type="hidden" name="session_id" value="{{ review.sessionId }}" />
+        <input type="hidden" name="revision" value="{{ review.revision }}" />
+        <button class="button" type="submit">Afficher le résultat synthétique</button>
+      </form>
+    {% else %}
+      <button id="cloud-extract" class="button" type="button" data-session="{{ review.sessionId }}" data-revision="{{ review.revision }}">Envoyer le payload approuvé à Firebase AI Logic</button>
+    {% endif %}
+  {% endif %}
+</section>

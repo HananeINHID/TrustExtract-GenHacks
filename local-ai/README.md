@@ -1,7 +1,7 @@
 # TrustExtract Local AI Companion
 
 The Local AI Companion runs document parsing and XLM-RoBERTa NER on the user's
-computer. Firebase Hosting serves only the React frontend; it cannot run this
+computer. Firebase Hosting serves the HTMX frontend; it cannot run this
 Python model. Original PDFs are sent to `127.0.0.1` on the same computer, never
 to Firebase or Gemini. Only the reviewed, pseudonymized V1 payload is eligible
 for Firebase AI Logic extraction.
@@ -10,9 +10,10 @@ for Firebase AI Logic extraction.
 
 - Input: PDF files with selectable text, up to 20 MiB, 100 pages, and 200,000
   extracted characters.
-- Scanned-only PDFs are rejected. The companion has no OCR, so users
+- Scanned-only PDFs are rejected. The OCR module is not implemented, so users
   must OCR those files locally before selecting them.
-- Supported uploads are text-bearing PDFs. DOCX and standalone images are rejected.
+- Other file types are rejected. Do not describe DOCX, images, or scanned PDFs
+  as supported.
 - NER uses the provided XLM-RoBERTa token-classification model. The API also
   applies email/phone rules and contextual company/URL rules. This is not a
   guarantee that every sensitive value will be found; users must review and
@@ -61,7 +62,7 @@ benchmark guarantee.
 3. From the repository root, run in PowerShell:
 
    ```powershell
-   .\scripts\setup_local_ai.ps1
+   python scripts/setup_local_ai.py
    ```
 
 The script creates or reuses `local-ai/.venv`, installs CPU-only PyTorch and
@@ -71,15 +72,13 @@ not overwrite non-empty local settings.
 
 ## Install on Linux
 
-The Linux scripts are supplied. Release verification was performed on Windows.
-
 1. Install 64-bit Python 3.11, 3.12, or 3.13 and the `venv`/`pip` packages for
    that Python version.
 2. Obtain the approved model package and place its files in the directory above.
 3. From the repository root, run:
 
    ```bash
-   bash scripts/setup_local_ai.sh
+   python3 scripts/setup_local_ai.py
    ```
 
 The script uses the CPU-only PyTorch wheel index, installs runtime dependencies,
@@ -94,11 +93,11 @@ NER_MODEL_PATH=model_artifacts/fine_tuned/xlm_roberta
 Verify a copied or downloaded model at any time:
 
 ```powershell
-local-ai\.venv\Scripts\python.exe scripts\verify_local_model.py
+local-ai\.venv\Scripts\python.exe scripts\verify_local_model.py --load-model
 ```
 
 ```bash
-local-ai/.venv/bin/python scripts/verify_local_model.py
+local-ai/.venv/bin/python scripts/verify_local_model.py --load-model
 ```
 
 Add `--load-model` to also load the tokenizer and weights on CPU. This can take
@@ -109,11 +108,11 @@ time and requires memory for the full model.
 From the repository root, start the companion:
 
 ```powershell
-.\scripts\start_local_ai.ps1
+python scripts/start_local_ai.py
 ```
 
 ```bash
-bash scripts/start_local_ai.sh
+python3 scripts/start_local_ai.py
 ```
 
 The scripts check the Python version, port 8000, model hashes, and server
@@ -143,14 +142,15 @@ in the ignored `local-ai/.env`. The upload request must include it in
 `X-TrustExtract-Local-Token`. The anonymized download uses a random, short-lived
 session URL as a one-time capability (some browsers omit Origin on direct file
 downloads; if Origin is present, it must match the allowlist). Original PDFs are removed after processing;
-download links expire after 30 minutes and are consumed before streaming.
-The companion deletes the PDF after the download, when pruning expired
-sessions, or on graceful shutdown. A process crash can leave a temporary directory until the next
+temporary anonymized PDFs expire after 30 minutes, after download, or on graceful
+server shutdown. A process crash can leave a temporary directory until the next
 startup's stale-session cleanup.
 
-The frontend includes pairing in Settings and on the Real Mode upload page.
-Follow the [Real Mode quick start](../README.md#real-mode). Keep the token out
-of Vite variables and public builds.
+The HTMX frontend provides a pairing field and keeps the token in page memory.
+It sends the token only to the loopback companion in
+`X-TrustExtract-Local-Token`; never place `LOCAL_API_TOKEN` in a `VITE_` variable
+or commit it. Real Local AI uploads, review edits, approval, payload retrieval,
+and exports require the pairing header.
 
 ## Browser permissions and privacy
 

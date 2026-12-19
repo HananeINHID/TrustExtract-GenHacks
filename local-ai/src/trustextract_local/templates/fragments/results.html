@@ -1,0 +1,26 @@
+<section class="panel">
+  <div class="workspace-heading"><div><p class="eyebrow">Extraction structurée</p><h3>Résultats</h3></div><span class="status-pill">{{ review.response.status }}</span></div>
+  {% if message %}<p class="muted">{{ message }}</p>{% endif %}
+  {% if review.response.warnings %}<div class="warning">{% for warning in review.response.warnings %}<p>{{ warning }}</p>{% endfor %}</div>{% endif %}
+  <h3>Valeurs pseudonymisées reçues</h3>
+  <div class="result-grid">
+    {% for key, value in review.response.extracted_fields.items() %}
+    <div class="result-item"><strong>{{ key }}</strong><pre>{{ value|tojson(indent=2) }}</pre></div>
+    {% endfor %}
+  </div>
+  <h3>Reconstruction locale</h3>
+  <p class="muted">Ces valeurs peuvent contenir des données personnelles. Elles ont été reconstruites par le compagnon local et ne sont pas renvoyées à Firebase.</p>
+  <div class="result-grid">
+    {% for key, value in review.reconstructed.items() %}
+    <div class="result-item"><strong>{{ key }}</strong><pre>{{ value|tojson(indent=2) }}</pre></div>
+    {% endfor %}
+  </div>
+  <div class="button-row result-actions">
+    {% set export_route = '/ui/mock-export/' if review.origin == 'fixture' else '/ui/export/' %}
+    <a class="button secondary" href="{{ export_route }}{{ review.sessionId }}?kind=pseudonymized" data-local-export>Exporter le JSON pseudonymisé</a>
+    <a class="button secondary" href="{{ export_route }}{{ review.sessionId }}?kind=reconstructed" data-local-export>Télécharger le JSON reconstruit (sensible)</a>
+    <button class="button secondary" type="button" data-print-receipt>Imprimer le reçu</button>
+  </div>
+  <p class="muted">L'export reconstruit contient des données personnelles et est généré uniquement par le compagnon local.</p>
+  <button class="button secondary" type="button" hx-get="/ui/view/home" hx-target="#workspace">Nouvelle analyse</button>
+</section>
