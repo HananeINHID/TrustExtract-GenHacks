@@ -1,7 +1,7 @@
 # Frontend
 
-TrustExtract is a React, TypeScript, and Vite application. Mock Mode is the
-default and can run without Firebase configuration.
+TrustExtract uses server-rendered Jinja fragments, HTMX, TypeScript, and Vite.
+Mock Mode is the default and can run without Firebase configuration.
 
 ## Firebase Web SDK and App Check
 
@@ -59,21 +59,17 @@ Use `npm.cmd run dev` on Windows and `npm run dev` on Linux. See the
 
 ## Implemented integration
 
-`src/main.tsx` provides the Local AI Companion adapter to `PipelineProvider`.
-The adapter accepts PDF files, validates that the configured API URL is
-loopback, and sends uploads to `POST /api/v1/anonymize`. In Real Mode, enter
-`LOCAL_API_TOKEN` from the ignored `local-ai/.env` in the password field. The
-token is kept in page memory, sent only in the pairing header to the loopback
-companion, and cleared when returning to Mock Mode or leaving the upload page.
-The local API still validates Host, Origin, and the token.
+`src/htmx-main.ts` wires the Jinja fragment routes to the Local AI Companion.
+In Real Mode, enter `LOCAL_API_TOKEN` from the ignored `local-ai/.env`; it stays
+in page memory and is sent only in the pairing header to the loopback
+companion. The API validates Host, Origin, and pairing for every real review
+operation. Mock Mode clears the token and uses synthetic fixtures.
 
-The frontend converts Python's entity offsets to the `SensitiveSpan` interface
-using UTF-16 offsets. `reviewSpans.ts` generates the browser preview and
-session mapping. The reducer binds approval to the exact request and session
-revision; any edit invalidates approval. Firebase AI Logic receives only the
-approved five-field V1 request after App Check. The browser validates the
-structured result and can reconstruct placeholders locally. The academic
-FastAPI Cloud AI service is a separate evaluation path.
+The local companion performs PDF parsing, XLM-RoBERTa NER, rule detection,
+pseudonymization, and PDF reconstruction. Privacy Lens edits are bound to a
+revision; each edit invalidates approval. Firebase AI Logic receives only the
+approved five-field V1 request after App Check. Reconstruction runs locally.
+The academic FastAPI Cloud AI service is a separate evaluation path.
 
 Mock Mode uses synthetic fixtures and canned responses with no external
 requests. Frontend tests mock local processing, Firebase, and App Check; they
@@ -97,9 +93,9 @@ npm run typecheck
 npm run build
 ```
 
-Vitest exercises the React routes in jsdom with synthetic files, a stub Local
-AI adapter, and mocked fetch and Firebase operations. The suite makes no
-live Gemini or App Check exchanges.
+Vitest checks Firebase AI Logic payload and response handling with mocked SDK
+calls. Local UI and PDF companion workflows use FastAPI tests; live App Check
+and Firebase AI Logic calls are not performed by the suite.
 
 ## Known limitations
 

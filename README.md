@@ -8,29 +8,26 @@ extraction.
 
 ## Setup
 
-Use Git, Python 3.11+, and Node 22.13+ on the Node 22 line or Node 24+.
+Use Git, Python 3.11–3.13, and Node 22.13+ on the Node 22 line or Node 24+.
 Run the commands below from the repository root.
 
 ### Windows PowerShell
 
 ```powershell
-py -3 -m venv cloud-ai/.venv
-.\cloud-ai\.venv\Scripts\python.exe -m pip install -r cloud-ai/requirements.txt
-py -3 -m venv local-ai/.venv
-.\local-ai\.venv\Scripts\python.exe -m pip install -r local-ai/requirements.txt
+python scripts/setup_local_ai.py
 npm.cmd --prefix frontend ci
-npm.cmd --prefix frontend run dev
 ```
+
+In terminal 1, run `python scripts/start_local_ai.py` and keep it open. In
+terminal 2, run `npm.cmd --prefix frontend run dev` and open
+`http://127.0.0.1:5173`. Real Mode also needs local model weights and Firebase
+Web/App Check settings.
 
 ### Linux
 
 ```bash
-python3 -m venv cloud-ai/.venv
-cloud-ai/.venv/bin/python -m pip install -r cloud-ai/requirements.txt
-python3 -m venv local-ai/.venv
-local-ai/.venv/bin/python -m pip install -r local-ai/requirements.txt
+python3 scripts/setup_local_ai.py
 npm --prefix frontend ci
-npm --prefix frontend run dev
 ```
 
 The frontend opens at `http://127.0.0.1:5173`. The Python modules use separate
@@ -41,17 +38,16 @@ code. See [Frontend setup](frontend/README.md),
 
 To use Real Mode, start the Local AI Companion and enter `LOCAL_API_TOKEN` from
 the ignored `local-ai/.env` in the pairing field. The token stays in page memory
-and is sent only to the loopback companion. Real PDF analysis also requires the
-approved model artifacts, which are not included in this repository. The
-companion reports not-ready when they are missing.
+and is sent only to the loopback companion. Model artifacts are excluded from
+Git and verified against the checked in SHA-256 manifest when installed.
 
 ## Integration status
 
 | Feature | Verified status |
 |---|---|
 | Mock Mode | Synthetic workflow and canned results are covered by Vitest. It makes no Local AI, Firebase, or Gemini requests. |
-| Pairing transport | Frontend header transport and Local AI valid, invalid, absent-token, Host, and Origin cases are covered by synthetic tests. |
-| Local PDF and NER | The FastAPI route and limits have synthetic tests. **UNVERIFIED — Inférence réelle non vérifiée.** Approved model weights are not present in the checkout. |
+| Pairing transport | Frontend header transport and Local AI valid, invalid, absent-token, Host, and Origin cases are covered by tests. |
+| Local PDF and NER | A real XLM-RoBERTa load and synthetic PDF inference smoke test run when local weights are installed. Scanned PDF OCR is not implemented. |
 | Firebase AI Logic | Browser adapter and App Check behavior have mocked tests. Live App Check attestation and Gemini inference are not verified here. |
 | Academic Cloud AI | Offline tests exercise its V1 API and pipeline. Live Gemini calls are separate from the browser workflow. |
 | Authentication and persistence | Login and registration are demo screens. Firestore and Storage rules are present, but persistence is not part of the verified application flow. The local correspondence table remains in session memory; the IndexedDB vault is not implemented. |
@@ -101,11 +97,9 @@ current branch:
 git log v1-buildhybridai-submitted..karimak__
 ```
 
-The pairing implementation adds a browser password field, in-memory token
-handling for the Local AI Companion, and tests for valid, invalid, absent, and
-unauthorized requests. The associated tests and documentation describe the
-verified boundaries and missing model/live-service prerequisites. No unrelated
-older functionality is presented as new work.
+The working tree contains the HTMX/Jinja migration and Local AI pairing
+integration. Live Firebase AI Logic still requires the user's Firebase Web and
+App Check settings.
 
 ### Credits
 

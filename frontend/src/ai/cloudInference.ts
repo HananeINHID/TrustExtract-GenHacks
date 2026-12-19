@@ -1,6 +1,6 @@
 import { getGenerativeModel } from "firebase/ai";
 import { getToken } from "firebase/app-check";
-import { getFirebaseAI, getFirebaseClients, isFirebaseConfigured } from "../config/firebase";
+import { getFirebaseAI, getFirebaseClients, getFirebaseConfigurationError } from "../config/firebase";
 import type { ExtractionResponse, V1ExtractionRequest } from "../types/contracts";
 import { assertCloudAllowed } from "../privacy/egressGuard";
 import { extractionInstructions, extractionSchema, parseExtraction } from "./extractionResponse";
@@ -41,14 +41,21 @@ export async function generateInCloud(
 ): Promise<ExtractionResponse> {
   assertCloudAllowed(payload, containsRawConfidential);
   signal?.throwIfAborted();
-  if (!isFirebaseConfigured()) throw new Error("Firebase AI Logic is not configured. Check Firebase Web and App Check settings.");
+  const configurationError = getFirebaseConfigurationError();
+  if (configurationError) throw new Error(configurationError);
 
+  let clients;
+  try {
+    clients = getFirebaseClients();
+  } catch {
+    throw new Error("Firebase initialization failed. Check that the Firebase Web app and reCAPTCHA Enterprise site key belong to the same project.");
+  }
   try {
     // The SDK uses the cached token for the inference request. Fail closed if attestation fails.
-    await getToken(getFirebaseClients().appCheck);
+    await getToken(clients.appCheck);
   } catch {
     signal?.throwIfAborted();
-    throw new Error("Firebase App Check could not verify this app. Check the App Check configuration and retry.");
+    throw new Error("Firebase App Check could not obtain a valid token. Check the registered reCAPTCHA Enterprise site key, allowed domains, and App Check enforcement settings.");
   }
   signal?.throwIfAborted();
 

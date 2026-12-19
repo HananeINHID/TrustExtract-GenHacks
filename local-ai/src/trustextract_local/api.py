@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import re
 import shutil
 import tempfile
@@ -34,6 +35,7 @@ PAIRING_HEADER = "x-trustextract-local-token"
 LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "::1"]
 
 SESSIONS: dict[str, dict[str, Any]] = {}
+logger = logging.getLogger("trustextract.local")
 
 
 @asynccontextmanager
@@ -66,7 +68,7 @@ class UploadLimitMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if not (
             scope["type"] == "http"
-            and scope.get("path") == "/api/v1/anonymize"
+            and scope.get("path") in {"/api/v1/anonymize", "/ui/upload"}
             and scope.get("method") == "POST"
         ):
             await self.application(scope, receive, send)
@@ -130,7 +132,9 @@ def _prune_sessions() -> None:
     cutoff = time.time() - SESSION_TTL_SECONDS
     for session_id, session in list(SESSIONS.items()):
         if session["created_at"] < cutoff:
-            shutil.rmtree(session["directory"], ignore_errors=True)
+            directory = session.get("directory")
+            if directory:
+                shutil.rmtree(directory, ignore_errors=True)
             SESSIONS.pop(session_id, None)
 
 
@@ -157,7 +161,7 @@ def _model_status() -> tuple[bool, bool]:
         path
         and path.is_dir()
         and all((path / name).is_file() for name in (
-            "config.json", "tokenizer.json", "tokenizer_config.json", "model.safetensors"
+            "config.json", "label2id.json", "tokenizer.json", "tokenizer_config.json", "model.safetensors"
         ))
     )
     return artifacts_present, ner_model.model is not None
@@ -168,9 +172,9 @@ def load_local_model() -> None:
     if artifacts_present:
         try:
             ner_model._load_model()
-        except Exception:
-            # Do not log file paths, document content, or library exception details.
-            print("Local AI model could not be loaded; readiness will remain false.")
+        except Exception as exc:
+            # Log diagnostic category only: exception messages may include local paths.
+            logger.error("model_load_failed exception_type=%s", type(exc).__name__)
 
 
 def clean_sessions_on_shutdown() -> None:
@@ -207,7 +211,12 @@ def readiness() -> JSONResponse:
 def _check_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     if origin is None:
-        if request.url.path in {"/health", "/ready"}:
+        if request.url.path in {"/health", "/ready"} or (
+            request.method == "GET" and request.url.path.startswith("/ui/view/")
+        ) or (
+            request.method == "GET"
+            and request.url.path.startswith(("/ui/export/", "/ui/mock-export/"))
+        ):
             return
         prefix = "/api/v1/download/"
         if (
@@ -236,7 +245,16 @@ def _require_pairing(request: Request) -> None:
 async def local_security_checks(request: Request, call_next):
     try:
         _check_origin(request)
-        if request.method != "OPTIONS" and request.url.path == "/api/v1/anonymize":
+        real_ui_path = request.url.path.startswith("/ui/") and not (
+            request.url.path.startswith("/ui/view/")
+            or request.url.path in {
+                "/ui/mock", "/ui/mock-extract", "/ui/mock-edit", "/ui/mock-approve",
+            }
+            or request.url.path.startswith("/ui/mock-export/")
+        )
+        if request.method != "OPTIONS" and (
+            request.url.path == "/api/v1/anonymize" or real_ui_path
+        ):
             _require_pairing(request)
     except HTTPException as exc:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
@@ -249,6 +267,10 @@ def _utf16_offset(text: str, codepoint_offset: int) -> int:
 
 @app.post("/api/v1/anonymize")
 async def anonymize_document(file: UploadFile = File(...)) -> dict[str, Any]:
+    return await _anonymize_upload(file)
+
+
+async def _anonymize_upload(file: UploadFile) -> dict[str, Any]:
     if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
         raise HTTPException(status_code=415, detail="Only PDF files are supported.")
 
@@ -266,13 +288,22 @@ async def anonymize_document(file: UploadFile = File(...)) -> dict[str, Any]:
     input_pdf = session_dir / "original.pdf"
     output_pdf = session_dir / "anonymized.pdf"
 
+    stage = "pdf_write"
+    page_count: int | None = None
+    extracted_chars = 0
+    pdf_word_count = 0
+    sensitive_span_count = 0
     try:
         input_pdf.write_bytes(content)
+        stage = "pdf_validation"
         with pymupdf.open(input_pdf) as document:
-            if document.page_count == 0 or document.page_count > MAX_PDF_PAGES:
+            page_count = document.page_count
+            if page_count == 0 or page_count > MAX_PDF_PAGES:
                 raise HTTPException(status_code=422, detail="PDF must contain between 1 and 100 pages.")
 
+        stage = "pdf_text_extraction"
         text = extract_text(input_pdf)
+        extracted_chars = len(text)
         if not text.strip():
             raise HTTPException(
                 status_code=422,
@@ -281,8 +312,13 @@ async def anonymize_document(file: UploadFile = File(...)) -> dict[str, Any]:
         if len(text) > MAX_EXTRACTED_TEXT_CHARS:
             raise HTTPException(status_code=413, detail="Extracted PDF text exceeds the 200,000 character limit.")
 
+        stage = "pdf_word_extraction"
         pdf_words = extract_words(input_pdf)
+        pdf_word_count = len(pdf_words)
+        stage = "ner_and_rule_detection"
         sensitive_spans = detect_sensitive_spans(text)
+        sensitive_span_count = len(sensitive_spans)
+        stage = "span_geometry_mapping"
         mapped_spans = map_spans_to_words(text, sensitive_spans, pdf_words)
 
         counters: dict[str, int] = {}
@@ -305,7 +341,9 @@ async def anonymize_document(file: UploadFile = File(...)) -> dict[str, Any]:
                 mapping_table[token] = original
             item["replacement"] = original_to_pseudonym[key]
 
+        stage = "pdf_redaction_and_reconstruction"
         anonymize_pdf(input_pdf, output_pdf, mapped_spans)
+        stage = "pseudonymized_text_reconstruction"
         pseudonymized_text = text
         for item in sorted(mapped_spans, key=lambda value: value["start"], reverse=True):
             pseudonymized_text = (
@@ -344,9 +382,19 @@ async def anonymize_document(file: UploadFile = File(...)) -> dict[str, Any]:
     except (pymupdf.FileDataError, pymupdf.EmptyFileError):
         shutil.rmtree(session_dir, ignore_errors=True)
         raise HTTPException(status_code=422, detail="The uploaded PDF could not be parsed.") from None
-    except Exception:
+    except Exception as exc:
         shutil.rmtree(session_dir, ignore_errors=True)
-        raise HTTPException(status_code=500, detail="Local PDF processing failed. Check the PDF and Local AI model setup.") from None
+        logger.error(
+            "local_pdf_processing_failed stage=%s exception_type=%s pages=%s extracted_chars=%d pdf_words=%d detected_spans=%d",
+            stage, type(exc).__name__, page_count, extracted_chars, pdf_word_count, sensitive_span_count,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                f"Local PDF processing failed at stage '{stage}' ({type(exc).__name__}). "
+                "See companion logs for non-sensitive diagnostics."
+            ),
+        ) from None
 
 
 @app.get("/api/v1/download/{session_id}")
@@ -361,3 +409,8 @@ def download_anonymized_pdf(session_id: str) -> FileResponse:
         filename="document_anonymise.pdf",
         background=BackgroundTask(_delete_session, session_id),
     )
+
+
+from trustextract_local.web_ui import router as web_ui_router  # noqa: E402
+
+app.include_router(web_ui_router)

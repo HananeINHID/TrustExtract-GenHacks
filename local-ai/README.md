@@ -1,7 +1,7 @@
 # TrustExtract Local AI Companion
 
 The Local AI Companion runs document parsing and XLM-RoBERTa NER on the user's
-computer. Firebase Hosting serves only the React frontend; it cannot run this
+computer. Firebase Hosting serves the HTMX frontend; it cannot run this
 Python model. Original PDFs are sent to `127.0.0.1` on the same computer, never
 to Firebase or Gemini. Only the reviewed, pseudonymized V1 payload is eligible
 for Firebase AI Logic extraction.
@@ -62,7 +62,7 @@ benchmark guarantee.
 3. From the repository root, run in PowerShell:
 
    ```powershell
-   .\scripts\setup_local_ai.ps1
+   python scripts/setup_local_ai.py
    ```
 
 The script creates or reuses `local-ai/.venv`, installs CPU-only PyTorch and
@@ -78,7 +78,7 @@ not overwrite non-empty local settings.
 3. From the repository root, run:
 
    ```bash
-   bash scripts/setup_local_ai.sh
+   python3 scripts/setup_local_ai.py
    ```
 
 The script uses the CPU-only PyTorch wheel index, installs runtime dependencies,
@@ -93,11 +93,11 @@ NER_MODEL_PATH=model_artifacts/fine_tuned/xlm_roberta
 Verify a copied or downloaded model at any time:
 
 ```powershell
-local-ai\.venv\Scripts\python.exe scripts\verify_local_model.py
+local-ai\.venv\Scripts\python.exe scripts\verify_local_model.py --load-model
 ```
 
 ```bash
-local-ai/.venv/bin/python scripts/verify_local_model.py
+local-ai/.venv/bin/python scripts/verify_local_model.py --load-model
 ```
 
 Add `--load-model` to also load the tokenizer and weights on CPU. This can take
@@ -108,11 +108,11 @@ time and requires memory for the full model.
 From the repository root, start the companion:
 
 ```powershell
-.\scripts\start_local_ai.ps1
+python scripts/start_local_ai.py
 ```
 
 ```bash
-bash scripts/start_local_ai.sh
+python3 scripts/start_local_ai.py
 ```
 
 The scripts check the Python version, port 8000, model hashes, and server
@@ -146,13 +146,11 @@ temporary anonymized PDFs expire after 30 minutes, after download, or on gracefu
 server shutdown. A process crash can leave a temporary directory until the next
 startup's stale-session cleanup.
 
-In Real Mode, enter the `LOCAL_API_TOKEN` from the ignored `local-ai/.env` in
-the pairing field. The frontend keeps it in page memory, sends it only as
-`X-TrustExtract-Local-Token` to the validated loopback companion, and clears it
-when switching back to Mock Mode. It is not stored in browser storage, included
-in a URL, or exposed through a `VITE_` variable. The companion still validates
-the request Origin and Host and compares the token before processing an upload.
-Never commit or share the `.env` file or token.
+The HTMX frontend provides a pairing field and keeps the token in page memory.
+It sends the token only to the loopback companion in
+`X-TrustExtract-Local-Token`; never place `LOCAL_API_TOKEN` in a `VITE_` variable
+or commit it. Real Local AI uploads, review edits, approval, payload retrieval,
+and exports require the pairing header.
 
 ## Browser permissions and privacy
 

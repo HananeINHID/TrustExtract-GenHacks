@@ -1,11 +1,14 @@
 
 import os
+import logging
 from pathlib import Path
 
 import torch
 
 from trustextract_local.config import load_settings
 from trustextract_local.models.base_model import BaseLocalModel
+
+logger = logging.getLogger("trustextract.local.ner")
 
 
 class NerModel(BaseLocalModel):
@@ -69,17 +72,33 @@ class NerModel(BaseLocalModel):
 
         self._load_model()
 
-        encoded = self.tokenizer(
-            text,
-            return_offsets_mapping=True,
-            truncation=True,
-            max_length=512,
-            stride=64,
-            return_overflowing_tokens=True,
-            return_tensors="pt",
-        )
+        try:
+            encoded = self.tokenizer(
+                text,
+                return_offsets_mapping=True,
+                truncation=True,
+                padding=True,
+                max_length=512,
+                stride=64,
+                return_overflowing_tokens=True,
+                return_tensors="pt",
+            )
+        except Exception as exc:
+            # Only log non-content metadata. Tokenizer exception messages can
+            # contain excerpts from the input, so deliberately omit them.
+            logger.error(
+                "ner_inference_failed stage=tokenizer_encode input_chars=%d exception_type=%s",
+                len(text), type(exc).__name__,
+            )
+            raise
         offsets_by_window = encoded.pop("offset_mapping").tolist()
         encoded.pop("overflow_to_sample_mapping", None)
+        input_ids = encoded.get("input_ids")
+        logger.debug(
+            "ner_tokenizer_encoded input_chars=%d windows=%d input_shape=%s input_keys=%s",
+            len(text), len(offsets_by_window), tuple(input_ids.shape) if input_ids is not None else None,
+            ",".join(sorted(encoded.keys())),
+        )
         id2label = self.model.config.id2label
         findings = []
 
@@ -90,9 +109,20 @@ class NerModel(BaseLocalModel):
                 for key, value in encoded.items()
                 if key in model_input_keys
             }
-            with torch.no_grad():
-                outputs = self.model(**model_inputs)
+            try:
+                with torch.no_grad():
+                    outputs = self.model(**model_inputs)
+            except Exception as exc:
+                logger.error(
+                    "ner_inference_failed stage=model_forward window=%d windows=%d input_shapes=%s exception_type=%s",
+                    window_index, len(offsets_by_window),
+                    {key: tuple(value.shape) for key, value in model_inputs.items()},
+                    type(exc).__name__,
+                )
+                raise
             predictions = outputs.logits[0].argmax(dim=-1).tolist()
+            if len(predictions) != len(offsets):
+                raise RuntimeError("NER model output does not match tokenizer offsets.")
             current_entity = None
             for token_id, offset in zip(predictions, offsets):
                 start, end = offset
