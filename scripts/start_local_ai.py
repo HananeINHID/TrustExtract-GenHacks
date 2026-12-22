@@ -24,7 +24,7 @@ def venv_python() -> Path:
     for candidate in candidates:
         if candidate.is_file():
             return candidate
-    raise RuntimeError("Local AI virtual environment not found. Run setup_local_ai.ps1 or setup_local_ai.sh first.")
+    raise RuntimeError("Local AI virtual environment not found. Run python scripts/setup_local_ai.py first.")
 
 
 def check_python(python: Path) -> None:
@@ -74,6 +74,12 @@ def main() -> int:
     if verify.returncode:
         return verify.returncode
 
+    companion_env = os.environ.copy()
+    source_path = str(LOCAL_AI / "src")
+    existing_pythonpath = companion_env.get("PYTHONPATH", "")
+    companion_env["PYTHONPATH"] = os.pathsep.join(
+        part for part in (source_path, existing_pythonpath) if part
+    )
     process = subprocess.Popen(
         [
             str(python),
@@ -88,6 +94,7 @@ def main() -> int:
             str(PORT),
         ],
         cwd=LOCAL_AI,
+        env=companion_env,
     )
     deadline = time.monotonic() + 300
     while time.monotonic() < deadline:

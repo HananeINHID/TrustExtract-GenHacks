@@ -146,6 +146,55 @@ def test_upload_reports_unconfigured_pairing(client: TestClient, monkeypatch: py
     assert response.json()["detail"] == "Local pairing is not configured. Run the setup script."
 
 
+def test_upload_rejects_invalid_pairing_token_without_logging_it(
+    client: TestClient, caplog: pytest.LogCaptureFixture,
+) -> None:
+    invalid_token = "invalid-synthetic-token"
+    with caplog.at_level("DEBUG"):
+        response = client.post(
+            "/api/v1/anonymize",
+            headers={"Origin": HOSTED_ORIGIN, "X-TrustExtract-Local-Token": invalid_token},
+            files={"file": ("synthetic.pdf", _pdf(), "application/pdf")},
+        )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Pair this browser with the Local AI Companion first."
+    assert invalid_token not in caplog.text
+
+
+def test_upload_rejects_untrusted_host_even_with_valid_pairing_and_origin(client: TestClient) -> None:
+    untrusted_host_client = TestClient(api.app, base_url="http://attacker.example")
+    response = untrusted_host_client.post(
+        "/api/v1/anonymize",
+        headers={"Origin": HOSTED_ORIGIN, "X-TrustExtract-Local-Token": TOKEN},
+        files={"file": ("synthetic.pdf", _pdf(), "application/pdf")},
+    )
+    assert response.status_code == 400
+
+
+def test_ui_upload_reports_safe_failure_stage_without_exception_text_or_document_data(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    sentinel = "SyntheticConfidentialSentinel"
+
+    def fail_detection(_text: str) -> list[dict[str, str | int]]:
+        raise ValueError(sentinel)
+
+    monkeypatch.setattr(api, "detect_sensitive_spans", fail_detection)
+    with caplog.at_level("ERROR", logger="trustextract.local"):
+        response = client.post(
+            "/ui/upload",
+            headers={"Origin": HOSTED_ORIGIN, "X-TrustExtract-Local-Token": TOKEN},
+            data={"document_type": "cv", "language": "en"},
+            files={"file": ("synthetic.pdf", _pdf(f"{sentinel} candidate@example.test"), "application/pdf")},
+        )
+
+    assert response.status_code == 500
+    assert "stage 'ner_and_rule_detection' (ValueError)" in response.json()["detail"]
+    assert sentinel not in response.text + caplog.text
+    assert "candidate@example.test" not in response.text + caplog.text
+    assert TOKEN not in response.text + caplog.text
+
+
 def test_unknown_download_without_origin_is_rejected(client: TestClient) -> None:
     response = client.get("/api/v1/download/00000000-0000-0000-0000-000000000000")
     assert response.status_code == 403
