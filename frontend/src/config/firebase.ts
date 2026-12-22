@@ -44,15 +44,18 @@ export function isFirebaseConfigured(): boolean {
   return missingVariables.length === 0;
 }
 
+/** Configuration guidance without exposing any configured values. */
+export function getFirebaseConfigurationError(): string | undefined {
+  if (missingVariables.length === 0) return undefined;
+  return `Firebase Web/App Check configuration is incomplete. Set ${missingVariables.join(", ")} in frontend/.env.local, then restart Vite.`;
+}
+
 let cached: FirebaseClients | undefined;
 
 /** Obtain the Firebase app only after App Check has been activated. */
 export function getFirebaseClients(): FirebaseClients {
-  if (!siteKey || !isFirebaseConfigured()) {
-    throw new Error(
-      `Firebase is not configured. Set ${missingVariables.join(", ")} in frontend/.env.local.`,
-    );
-  }
+  const configurationError = getFirebaseConfigurationError();
+  if (configurationError) throw new Error(configurationError);
 
   if (cached) return cached;
 
@@ -74,12 +77,19 @@ export function getFirebaseClients(): FirebaseClients {
     }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   }
 
-  const app = initializeApp(config);
-
-  const appCheck = initializeAppCheck(app, {
-    provider: new ReCaptchaEnterpriseProvider(siteKey),
-    isTokenAutoRefreshEnabled: true,
-  });
+  let app: FirebaseApp;
+  let appCheck: AppCheck;
+  try {
+    app = initializeApp(config);
+    appCheck = initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(siteKey!),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch {
+    throw new Error(
+      "Firebase initialization failed. Check that the Web app configuration and reCAPTCHA Enterprise site key belong to the same Firebase project.",
+    );
+  }
 
   cached = { app, appCheck };
 
