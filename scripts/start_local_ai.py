@@ -75,7 +75,18 @@ def main() -> int:
         return verify.returncode
 
     process = subprocess.Popen(
-        [str(python), "-m", "uvicorn", "trustextract_local.api:app", "--host", HOST, "--port", str(PORT)],
+        [
+            str(python),
+            "-m",
+            "uvicorn",
+            "trustextract_local.api:app",
+            "--app-dir",
+            str(LOCAL_AI / "src"),
+            "--host",
+            HOST,
+            "--port",
+            str(PORT),
+        ],
         cwd=LOCAL_AI,
     )
     deadline = time.monotonic() + 300

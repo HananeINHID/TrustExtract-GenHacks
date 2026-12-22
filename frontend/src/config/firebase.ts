@@ -56,6 +56,8 @@ export function getFirebaseClients(): FirebaseClients {
 
   if (cached) return cached;
 
+  const app = initializeApp(config);
+
   if (
     import.meta.env.DEV &&
     import.meta.env.VITE_FIREBASE_APP_CHECK_DEBUG === "true"
@@ -73,8 +75,6 @@ export function getFirebaseClients(): FirebaseClients {
       FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean;
     }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   }
-
-  const app = initializeApp(config);
 
   const appCheck = initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(siteKey),
