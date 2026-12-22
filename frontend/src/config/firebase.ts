@@ -44,14 +44,18 @@ export function isFirebaseConfigured(): boolean {
   return missingVariables.length === 0;
 }
 
+export function getFirebaseConfigurationError(): string | undefined {
+  if (isFirebaseConfigured()) return undefined;
+  return `Firebase Web/App Check configuration is incomplete. Set ${missingVariables.join(", ")} in frontend/.env.local.`;
+}
+
 let cached: FirebaseClients | undefined;
 
 /** Obtain the Firebase app only after App Check has been activated. */
 export function getFirebaseClients(): FirebaseClients {
-  if (!siteKey || !isFirebaseConfigured()) {
-    throw new Error(
-      `Firebase is not configured. Set ${missingVariables.join(", ")} in frontend/.env.local.`,
-    );
+  const configurationError = getFirebaseConfigurationError();
+  if (configurationError || !siteKey) {
+    throw new Error(configurationError ?? "Firebase App Check site key is missing.");
   }
 
   if (cached) return cached;

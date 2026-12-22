@@ -44,15 +44,17 @@ afterEach(() => {
 describe("offline Firebase App Check with SDK functions mocked", () => {
   it.each(Object.keys(settings))("guards missing %s without touching Firebase", async key => {
     vi.stubEnv(key, " ");
-    const { getFirebaseClients, isFirebaseConfigured } = await import("../src/config/firebase");
+    const { getFirebaseClients, getFirebaseConfigurationError, isFirebaseConfigured } = await import("../src/config/firebase");
     expect(isFirebaseConfigured()).toBe(false);
+    expect(getFirebaseConfigurationError()).toContain(key);
     expect(() => getFirebaseClients()).toThrow(key);
     expect(firebase.initializeApp).not.toHaveBeenCalled();
     expect(firebase.initializeAppCheck).not.toHaveBeenCalled();
   });
 
   it("initializes Enterprise App Check once, after the app, with refresh enabled", async () => {
-    const { getFirebaseClients } = await import("../src/config/firebase");
+    const { getFirebaseClients, getFirebaseConfigurationError } = await import("../src/config/firebase");
+    expect(getFirebaseConfigurationError()).toBeUndefined();
     const first = getFirebaseClients();
     expect(getFirebaseClients()).toBe(first);
     expect(firebase.initializeApp).toHaveBeenCalledTimes(1);
