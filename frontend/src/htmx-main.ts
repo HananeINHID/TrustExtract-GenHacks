@@ -190,7 +190,7 @@ void fetch(apiUrl("/ready"), { redirect: "error" })
     const body = await response.json();
     const status = document.querySelector<HTMLElement>("#service-status");
     if (status) {
-      status.textContent = body.status === "ready" ? "Compagnon prêt" : "Compagnon sans modèle";
+      status.textContent = body.status === "ready" ? "Compagnon prêt" : "Compagnon non prêt";
       status.classList.toggle("ready", body.status === "ready");
     }
   })

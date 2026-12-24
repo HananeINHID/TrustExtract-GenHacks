@@ -9,37 +9,50 @@
   <body>
     <div class="shell">
       <header class="topbar">
-        <a class="brand" href="#home" hx-get="/ui/view/home" hx-target="#workspace">TrustExtract</a>
+        <a class="brand" href="#home" hx-get="/ui/view/home" hx-target="#workspace"><span class="brand-mark" aria-hidden="true">T</span>TrustExtract</a>
         <nav aria-label="Navigation principale">
-          <a href="#home" hx-get="/ui/view/home" hx-target="#workspace">Accueil</a>
-          <a href="#dashboard" hx-get="/ui/view/dashboard" hx-target="#workspace">Tableau de bord</a>
+          <a href="#home" hx-get="/ui/view/home" hx-target="#workspace">Analyse documentaire</a>
           <a href="#history" hx-get="/ui/view/history" hx-target="#workspace">Historique</a>
           <a href="#settings" hx-get="/ui/view/settings" hx-target="#workspace">Paramètres</a>
-          <a href="#login" hx-get="/ui/view/login" hx-target="#workspace">Connexion</a>
+          <details class="nav-more">
+            <summary>Plus</summary>
+            <div>
+              <a href="#dashboard" hx-get="/ui/view/dashboard" hx-target="#workspace">Tableau de bord</a>
+              <a href="#login" hx-get="/ui/view/login" hx-target="#workspace">Connexion</a>
+            </div>
+          </details>
         </nav>
-        <span class="privacy-chip">Traitement local</span>
+        <span class="privacy-chip"><span class="status-dot"></span> Espace local</span>
       </header>
 
       <main>
         <section class="hero">
-          <p class="eyebrow">Confidentialité d'abord</p>
-          <h1>Protégez localement.<br /><em>Analysez avec contrôle.</em></h1>
-          <p>Le PDF est traité sur cet appareil. Seul le texte pseudonymisé que vous approuvez peut partir vers Firebase AI Logic.</p>
+          <p class="eyebrow">Espace de travail</p>
+          <h1>Analyse documentaire</h1>
+          <p>Importez, vérifiez et extrayez intelligemment les informations de vos documents en gardant le contrôle de vos données.</p>
         </section>
 
         <section class="workspace-card" aria-label="Espace de travail">
           <div class="workspace-heading">
-            <div><p class="eyebrow">Votre espace</p><h2>Commencer une analyse</h2></div>
-            <span id="service-status" class="status-pill">Compagnon local</span>
+            <div><p class="eyebrow">Parcours documentaire</p><h2>Votre analyse</h2></div>
+            <span id="service-status" class="status-pill" role="status">Vérification du compagnon…</span>
           </div>
+          <ol class="workflow-steps" aria-label="Progression de l'analyse">
+            <li data-step="1" aria-current="step"><span>1</span>Importer</li>
+            <li data-step="2"><span>2</span>Vérifier</li>
+            <li data-step="3"><span>3</span>Approuver</li>
+            <li data-step="4"><span>4</span>Résultats</li>
+          </ol>
+          <details class="pairing-bar">
+            <summary>Connexion au compagnon · mode réel</summary>
+            <label for="pairing-token">Code de connexion local</label>
+            <input id="pairing-token" type="password" autocomplete="off" spellcheck="false" placeholder="Saisissez le code local" />
+            <small>Ce code permet de connecter cette page au compagnon local. Sa validité sera vérifiée lors du traitement.</small>
+          </details>
           <div id="workspace" hx-get="/ui/view/home" hx-trigger="load" hx-swap="innerHTML">
             <p class="muted">Chargement de l'espace…</p>
           </div>
-          <div class="pairing-bar">
-            <label for="pairing-token">Pairing Local AI (Real Mode)</label>
-            <input id="pairing-token" type="password" autocomplete="off" spellcheck="false" placeholder="Saisissez LOCAL_API_TOKEN" />
-            <small>Gardé dans cette page; envoyé uniquement au compagnon local.</small>
-          </div>
+          <div id="operation-status" class="operation-status" role="status" aria-live="polite" hidden></div>
           <div id="notice" class="notice" role="status" aria-live="polite"></div>
         </section>
 
@@ -47,5 +60,6 @@
       </main>
     </div>
     <script type="module" src="/src/htmx-main.ts"></script>
+    <script type="module" src="/src/workspace-ui.ts"></script>
   </body>
 </html>

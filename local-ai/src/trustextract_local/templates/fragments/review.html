@@ -1,17 +1,28 @@
-<section class="panel">
+<section class="panel review-panel" data-workflow="{{ 'approve' if review.approval else 'review' }}">
   <div class="workspace-heading">
-    <div><p class="eyebrow">Privacy Lens · révision {{ review.revision }}</p><h3>{{ "Exemple synthétique" if review.origin == "fixture" else "Document local" }}</h3></div>
+    <div><p class="eyebrow">Vérification · révision {{ review.revision }}</p><h3>{{ "Exemple synthétique" if review.origin == "fixture" else "Vérifier les données" }}</h3></div>
     <span class="status-pill">{{ review.document_type }} · {{ review.language }}</span>
   </div>
   {% if message %}<p class="muted">{{ message }}</p>{% endif %}
+  <p class="muted">Comparez les deux versions et corrigez les segments si nécessaire avant d’approuver.</p>
   <div class="review-columns">
-    <div><span class="field-label">Texte source · local</span><pre class="text-pane">{{ review.originalText }}</pre></div>
-    <div><span class="field-label">Aperçu pseudonymisé</span><pre class="text-pane">{{ review.pseudonymizedText }}</pre></div>
+    <div><span class="field-label">Document original · local</span><pre class="text-pane">{{ review.originalText }}</pre></div>
+    <div><span class="field-label">Document pseudonymisé · à transmettre</span><pre class="text-pane pseudonymized-pane">{{ review.pseudonymizedText }}</pre></div>
   </div>
-  <h3>Segments détectés · {{ review.entities|length }}</h3>
+  <div class="detection-heading">
+    <h3>Segments détectés <span class="count-badge">{{ review.entities|length }}</span></h3>
+    <p class="muted">Chaque segment peut être reclassé ou retiré.</p>
+  </div>
+  {% if review.entities %}
+  <div class="segment-tools">
+    <label>Filtrer par catégorie <select data-category-filter><option value="">Toutes les catégories</option></select></label>
+    <label>Rechercher un segment <input type="search" data-segment-search placeholder="Valeur ou pseudonyme" /></label>
+    <span data-segment-count role="status"></span>
+  </div>
+  {% endif %}
   <div class="entity-list">
     {% for entity in review.entities %}
-    <form class="entity-row" hx-post="{{ '/ui/edit' if review.origin == 'local' else '/ui/mock-edit' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
+    <form class="entity-row" data-segment-category="{{ entity.category }}" hx-post="{{ '/ui/edit' if review.origin == 'local' else '/ui/mock-edit' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
       <input type="hidden" name="session_id" value="{{ review.sessionId }}" />
       <input type="hidden" name="revision" value="{{ review.revision }}" />
       <input type="hidden" name="entity_id" value="{{ entity.id }}" />
@@ -26,7 +37,8 @@
     </form>
     {% else %}<p class="muted">Aucun segment détecté. L'envoi cloud réel restera bloqué tant qu'aucune donnée n'est pseudonymisée.</p>{% endfor %}
   </div>
-  <form class="panel" hx-post="{{ '/ui/edit' if review.origin == 'local' else '/ui/mock-edit' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
+  <details class="add-segment"><summary>Ajouter un segment manuellement</summary>
+  <form hx-post="{{ '/ui/edit' if review.origin == 'local' else '/ui/mock-edit' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
     <input type="hidden" name="session_id" value="{{ review.sessionId }}" />
     <input type="hidden" name="revision" value="{{ review.revision }}" />
     <input type="hidden" name="action" value="add" />
@@ -37,13 +49,19 @@
     </div>
     <button class="button secondary" type="submit">Ajouter aux segments</button>
   </form>
+  </details>
   {% if review.downloadUrl %}<p><a class="button secondary" href="{{ review.downloadUrl }}" data-local-download>Télécharger le PDF pseudonymisé</a></p>{% endif %}
+  <div class="approval-section">
+  <h3>Approbation</h3>
+  <p class="muted">Seules les données pseudonymisées de cette révision pourront être transmises après votre approbation.</p>
+  {% if not review.approval %}
   <form class="approval" hx-post="{{ '/ui/approve' if review.origin == 'local' else '/ui/mock-approve' }}" hx-target="#workspace" hx-swap="innerHTML" {% if review.origin == "local" %}data-requires-pairing{% else %}data-mock-mode{% endif %}>
     <input type="hidden" name="session_id" value="{{ review.sessionId }}" />
     <input type="hidden" name="revision" value="{{ review.revision }}" />
     <label><input type="checkbox" name="confirmed" value="yes" required /> J'ai relu et approuvé le texte pseudonymisé ci-dessus.</label>
-    <button class="button" type="submit">Approuver cette révision</button>
+    <button class="button" type="submit">Approuver et continuer</button>
   </form>
+  {% endif %}
   {% if review.approval %}
     <p class="warning">Cette révision est approuvée. Toute modification annulera l'approbation.</p>
     {% if review.origin == "fixture" %}
@@ -53,7 +71,8 @@
         <button class="button" type="submit">Afficher le résultat synthétique</button>
       </form>
     {% else %}
-      <button id="cloud-extract" class="button" type="button" data-session="{{ review.sessionId }}" data-revision="{{ review.revision }}">Envoyer le payload approuvé à Firebase AI Logic</button>
+      <button id="cloud-extract" class="button" type="button" data-session="{{ review.sessionId }}" data-revision="{{ review.revision }}">Lancer l’extraction</button>
     {% endif %}
   {% endif %}
+  </div>
 </section>
