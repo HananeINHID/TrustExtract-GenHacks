@@ -55,7 +55,9 @@ let cached: FirebaseClients | undefined;
 /** Obtain the Firebase app only after App Check has been activated. */
 export function getFirebaseClients(): FirebaseClients {
   const configurationError = getFirebaseConfigurationError();
-  if (configurationError) throw new Error(configurationError);
+  if (configurationError || !siteKey) {
+    throw new Error(configurationError ?? "Firebase App Check site key is missing.");
+  }
 
   if (cached) return cached;
 
@@ -82,7 +84,7 @@ export function getFirebaseClients(): FirebaseClients {
   try {
     app = initializeApp(config);
     appCheck = initializeAppCheck(app, {
-      provider: new ReCaptchaEnterpriseProvider(siteKey!),
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
       isTokenAutoRefreshEnabled: true,
     });
   } catch {

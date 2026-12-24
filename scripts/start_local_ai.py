@@ -81,7 +81,18 @@ def main() -> int:
         part for part in (source_path, existing_pythonpath) if part
     )
     process = subprocess.Popen(
-        [str(python), "-m", "uvicorn", "trustextract_local.api:app", "--host", HOST, "--port", str(PORT)],
+        [
+            str(python),
+            "-m",
+            "uvicorn",
+            "trustextract_local.api:app",
+            "--app-dir",
+            str(LOCAL_AI / "src"),
+            "--host",
+            HOST,
+            "--port",
+            str(PORT),
+        ],
         cwd=LOCAL_AI,
         env=companion_env,
     )

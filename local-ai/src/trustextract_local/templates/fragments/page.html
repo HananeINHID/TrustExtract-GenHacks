@@ -1,19 +1,31 @@
 <section class="workspace-grid">
   {% if view == "home" or view == "dashboard" %}
-  <article class="panel">
-    <p class="eyebrow">Real Mode</p>
-    <h3>Analyser un PDF localement</h3>
-    <p class="muted">Le PDF reste sur votre appareil. Le modèle local détecte des segments à vérifier avant toute demande d'extraction cloud.</p>
+  <article class="panel import-panel" data-workflow="import">
+    <p class="eyebrow">Mode réel</p>
+    <h3>Traiter mon document</h3>
+    <p class="muted">Importez un PDF pour repérer les données à vérifier sur votre appareil.</p>
     <form hx-post="/ui/upload" hx-target="#workspace" hx-swap="innerHTML" hx-encoding="multipart/form-data" data-requires-pairing>
-      <div class="field"><label for="document-type">Type de document</label><select id="document-type" name="document_type"><option value="employment_contract">Contrat de travail</option><option value="invoice">Facture</option><option value="cv">CV</option></select></div>
-      <div class="field"><label for="language">Langue</label><select id="language" name="language"><option value="fr">Français</option><option value="en">English</option></select></div>
-      <div class="field"><label for="pdf-file">Fichier PDF</label><input id="pdf-file" name="file" type="file" accept="application/pdf,.pdf" required /></div>
-      <button class="button" type="submit">Traiter localement</button>
+      <div class="drop-zone" data-drop-zone>
+        <svg class="document-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v6h5M9 13h7M9 17h7"/></svg>
+        <strong>Déposez votre document PDF ici</strong>
+        <label class="button secondary file-picker" for="pdf-file">Parcourir les fichiers</label>
+        <input id="pdf-file" class="visually-hidden" name="file" type="file" accept="application/pdf,.pdf" required />
+        <small>PDF avec texte sélectionnable · 20 Mio maximum</small>
+      </div>
+      <div class="file-summary" data-file-summary hidden>
+        <span data-file-description></span>
+        <button class="button secondary" type="button" data-remove-file>Retirer</button>
+      </div>
+      <div class="processing-options">
+        <div class="field"><label for="document-type">Type de document</label><select id="document-type" name="document_type"><option value="employment_contract">Contrat de travail</option><option value="invoice">Facture</option><option value="cv">CV</option></select></div>
+        <div class="field"><label for="language">Langue</label><select id="language" name="language"><option value="fr">Français</option><option value="en">English</option></select></div>
+      </div>
+      <button class="button primary-action" type="submit">Analyser le document <span aria-hidden="true">→</span></button>
     </form>
   </article>
-  <article class="panel">
-    <p class="eyebrow">Mock Mode</p>
-    <h3>Essayer avec des exemples synthétiques</h3>
+  <article class="panel demo-panel">
+    <p class="eyebrow">Mode démonstration</p>
+    <h3>Essayer avec un exemple</h3>
     <p class="muted">Le compagnon local fournit ces exemples synthétiques. Aucun PDF réel n'est traité et aucun appel Firebase AI Logic/Gemini n'est effectué. Le token de pairing est effacé en quittant Real Mode.</p>
     <div class="fixture-list">
       <form class="fixture" hx-post="/ui/mock" hx-target="#workspace" hx-swap="innerHTML" data-mock-mode>

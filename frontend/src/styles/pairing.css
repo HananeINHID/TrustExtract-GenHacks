@@ -1,1 +1,10 @@
-.pairing-bar{display:grid;grid-template-columns:180px minmax(220px,1fr);gap:6px 14px;align-items:center;padding:14px 0 2px;border-top:1px solid #edf0ed;margin-top:20px}.pairing-bar label{font-size:12px;font-weight:700;color:#46564d}.pairing-bar input{border:1px solid #d6ded6;border-radius:8px;padding:9px 11px;font:inherit;max-width:430px}.pairing-bar small{grid-column:2}@media(max-width:760px){.pairing-bar{grid-template-columns:1fr}.pairing-bar small{grid-column:1}}
+.pairing-bar {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 14px;
+  margin: 0 0 18px;
+  background: #f8faf7;
+}
+.pairing-bar[open] { display: grid; gap: 7px; }
+.pairing-bar input { max-width: 430px; }
+.pairing-bar small { line-height: 1.5; }

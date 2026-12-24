@@ -1,4 +1,4 @@
-<section class="panel">
+<section class="panel results-panel" data-workflow="results">
   <div class="workspace-heading"><div><p class="eyebrow">Extraction structurée</p><h3>Résultats</h3></div><span class="status-pill">{{ review.response.status }}</span></div>
   {% if message %}<p class="muted">{{ message }}</p>{% endif %}
   {% if review.response.warnings %}<div class="warning">{% for warning in review.response.warnings %}<p>{{ warning }}</p>{% endfor %}</div>{% endif %}
