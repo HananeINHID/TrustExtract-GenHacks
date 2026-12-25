@@ -34,6 +34,7 @@ htmlcov/
 *.egg-info/
 dist/
 build/
+/release/
 
 # Node / frontend
 node_modules/

@@ -1,7 +1,9 @@
 
 import os
 import logging
+from contextlib import contextmanager
 from pathlib import Path
+import traceback
 
 import torch
 
@@ -9,6 +11,20 @@ from trustextract_local.config import load_settings
 from trustextract_local.models.base_model import BaseLocalModel
 
 logger = logging.getLogger("trustextract.local.ner")
+startup_logger = logging.getLogger("trustextract.local.ner.startup")
+
+
+@contextmanager
+def model_load_stage(name: str):
+    startup_logger.info("stage=%s outcome=begin", name)
+    try:
+        yield
+    except Exception as exc:
+        startup_logger.error("stage=%s outcome=failed exception=%s\n%s",
+                             name, type(exc).__name__, "".join(traceback.format_tb(exc.__traceback__)))
+        raise
+    else:
+        startup_logger.info("stage=%s outcome=success", name)
 
 
 class NerModel(BaseLocalModel):
@@ -43,21 +59,20 @@ class NerModel(BaseLocalModel):
 
         from transformers import AutoTokenizer, AutoModelForTokenClassification
 
-        print("Chargement du tokenizer local...")
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            str(self.model_path),
-            local_files_only=True,
-        )
+        with model_load_stage("tokenizer.load"):
+            self.tokenizer = AutoTokenizer.from_pretrained(
+                str(self.model_path),
+                local_files_only=True,
+            )
 
-        print("Chargement du modèle XLM-RoBERTa...")
-        self.model = AutoModelForTokenClassification.from_pretrained(
-            str(self.model_path),
-            local_files_only=True,
-        )
-
-        # Utilisation du processeur (CPU)
-        self.model.to("cpu")
-        self.model.eval()
+        with model_load_stage("xlm_roberta.load"):
+            self.model = AutoModelForTokenClassification.from_pretrained(
+                str(self.model_path),
+                local_files_only=True,
+            )
+            # Utilisation du processeur (CPU)
+            self.model.to("cpu")
+            self.model.eval()
 
         print("Modèle chargé avec succès !")
 
